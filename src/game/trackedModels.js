@@ -63,3 +63,48 @@ export function trackedDust(T,scene){
   position.needsUpdate=true;
  };
 }
+
+export function trackedTowMounts(T,body,casualty,pintle,lug){
+ const material=new T.MeshStandardMaterial({color:0x756449,roughness:.65,metalness:.38});
+ function mount(name,x,y,z,width){
+  const plate=new T.Mesh(new T.BoxGeometry(width,.27,.22),material);
+  plate.name=name;plate.position.set(x,y,z);plate.castShadow=true;body.add(plate);
+  return plate;
+ }
+ if(!casualty)return mount('Hercules rear pintle',pintle.x,pintle.y,pintle.z,.35);
+ return [-1,1].map(end=>[-1,1].map(side=>
+  mount('Abrams tow lug',side*lug.x,lug.y,end*lug.z,.24)));
+}
+
+export function trackedTowBar(T,scene,pintle,tankLugs){
+ const group=new T.Group();
+ group.name='Tracked recovery V tow bar';
+ group.visible=false;
+ scene.add(group);
+ const steel=new T.MeshStandardMaterial({color:0x807557,metalness:.42,roughness:.61});
+ const pinSteel=new T.MeshStandardMaterial({color:0x423e34,metalness:.54,roughness:.53});
+ const tubeGeometry=new T.CylinderGeometry(.084,.084,1,10);
+ const pinGeometry=new T.SphereGeometry(.12,10,7);
+ const arms=Array.from({length:2},()=>{
+  const arm=new T.Mesh(tubeGeometry,steel);arm.castShadow=true;group.add(arm);return arm;
+ });
+ const pins=Array.from({length:3},()=>{
+  const pin=new T.Mesh(pinGeometry,pinSteel);group.add(pin);return pin;
+ });
+ const hitch=new T.Vector3(),lug=new T.Vector3(),direction=new T.Vector3(),up=new T.Vector3(0,1,0);
+ return (loaded,reverse)=>{
+  group.visible=loaded;
+  if(!loaded)return;
+  pintle.getWorldPosition(hitch);
+  pins[0].position.copy(hitch);
+  const lugs=tankLugs[reverse?1:0];
+  arms.forEach((arm,i)=>{
+   lugs[i].getWorldPosition(lug);
+   pins[i+1].position.copy(lug);
+   arm.position.copy(hitch).lerp(lug,.5);
+   direction.subVectors(lug,hitch);
+   arm.scale.y=direction.length();
+   arm.quaternion.setFromUnitVectors(up,direction.normalize());
+  });
+ };
+}
