@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cableBreaks,desertSurface,desertHeight,trackMotion,damagedTrackSpeed,tankAhead,trackServiceReady} from './trackedRecovery.js';
+import {cableBreaks,desertSurface,desertHeight,trackMotion,damagedTrackSpeed,tankAhead,trackServiceReady,tankTowAlignment,TANK_TOW_DISTANCE} from './trackedRecovery.js';
 import {migrateJobIndex} from './tandemRecovery.js';
 test('the desert gives road tracks more grip than loose sand and supports pivot steering',()=>{
  assert.ok(desertSurface(0,-100).traction>desertSurface(12,-100).traction);
@@ -31,4 +31,11 @@ test('the main winch faces forward and track service requires a stationary, extr
  assert.ok(!trackServiceReady(sand,0,0,12,true,false));
  assert.ok(!trackServiceReady(road,0,0,12,true,true));
  assert.ok(!trackServiceReady(road,0,.4,12,true,false));
+});
+test('tank tow bar accepts either end of a lined-up Abrams within reach',()=>{
+ assert.ok(tankTowAlignment(.2,TANK_TOW_DISTANCE,0));
+ assert.ok(tankTowAlignment(.2,TANK_TOW_DISTANCE,Math.PI));
+ assert.ok(!tankTowAlignment(1.5,TANK_TOW_DISTANCE,0));
+ assert.ok(!tankTowAlignment(0,TANK_TOW_DISTANCE+2,0));
+ assert.ok(!tankTowAlignment(0,TANK_TOW_DISTANCE,Math.PI/2));
 });

@@ -30,3 +30,13 @@ export function tankAhead(x,z,yaw){
 export function trackServiceReady(surface,truckSpeed,tankSpeed,distance,parked,connected){
  return surface.sand<=.44&&truckSpeed<.25&&tankSpeed<.25&&distance<=18&&parked&&!connected;
 }
+
+// Local coordinates in the game models. The tow constraint uses the pintle's
+// longitudinal offset and the distance to the Abrams' center.
+export const HERCULES_PINTLE={x:0,y:1.03,z:3.28};
+export const ABRAMS_TOW_LUG={x:1.08,y:.96,z:3.14};
+export const TANK_TOW_DISTANCE=8.65;
+
+export function tankTowAlignment(lateral,distance,yawError){
+ return Math.abs(lateral)<=1 && Math.abs(distance-TANK_TOW_DISTANCE)<=1.15 && Math.abs(Math.cos(yawError))>=.96;
+}

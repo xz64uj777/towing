@@ -1,5 +1,5 @@
-import {trackMotion,cableBreaks,damagedTrackSpeed,tankAhead,trackServiceReady,desertSurface} from './trackedRecovery.js';
-import {addTrackedBody,moveTracks,trackedDust} from './trackedModels.js';
+import {trackMotion,cableBreaks,damagedTrackSpeed,tankAhead,trackServiceReady,desertSurface,HERCULES_PINTLE,ABRAMS_TOW_LUG,TANK_TOW_DISTANCE,tankTowAlignment} from './trackedRecovery.js';
+import {addTrackedBody,moveTracks,trackedDust,trackedTowMounts,trackedTowBar} from './trackedModels.js';
 import {anchorCapacity,redirectLoad,anchorSlip} from './temporaryAnchors.js';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -148,6 +148,7 @@ function makeVehicle(scene,{name,color,pos,scale=1,kind='pickup'}) {
   const body=new THREE.Group(); root.add(body);
   const tracked=kind==='hercules'||kind==='abrams';
   const tracks=tracked?addTrackedBody(THREE,body,kind==='abrams'):null;
+  const towMounts=tracked?trackedTowMounts(THREE,body,kind==='abrams',HERCULES_PINTLE,ABRAMS_TOW_LUG):null;
   if(tracks)moveTracks(THREE,tracks,0,0,0);
   const offroad=kind==='offroad';
   if(offroad)addOffroadBody(THREE,body,color);
@@ -272,7 +273,7 @@ function makeVehicle(scene,{name,color,pos,scale=1,kind='pickup'}) {
    const arm=box(boomTilt,'A-frame boom leg',[.28,.31,3.2],[side*.73,0,1.55],0x958567);
    arm.rotation.y=-side*.30;
   }
-  root.userData={body,wheels,tracks,blade,collisionBounds,tireBands,deckTies,scale,towPitchPivot,bed,straps,recoveryStructure,boomPivot,boomTilt,boomSleeve,boomTip,boomCylinders,underliftPivot,underliftInner,underliftHead,liftCross,liftCylinders,forks,outriggers,supportPads};
+  root.userData={body,wheels,tracks,towMounts,blade,collisionBounds,tireBands,deckTies,scale,towPitchPivot,bed,straps,recoveryStructure,boomPivot,boomTilt,boomSleeve,boomTip,boomCylinders,underliftPivot,underliftInner,underliftHead,liftCross,liftCylinders,forks,outriggers,supportPads};
   return root;
 }
 
@@ -485,9 +486,9 @@ export default function TowingGame(){
   // Pickup starts low in the soft ditch with a little yaw.
   const cableMat=new THREE.LineBasicMaterial({color:0xf3bd43});const cableGeo=cableBuffer();const cable=new THREE.Line(cableGeo,cableMat);cable.frustumCulled=false;scene.add(cable);cable.visible=false;
   const s={truck,pickup,zone,bladeDepth:0,bladeInput:0,tankTrackReady:false,tankWinchEnd:1,tankTowReverse:false,sandSink:0,rearOverload:0,woodlandExtracted:false,woodlandBogged:false,frontAnchors,frontWinch:frontAnchors?makeFrontWinch():null,tandemHelper,helperState:tandemHelper?makeHelperState(V):null,tandemUsed:[false,false],tandemSelected:0,siteFailed:false,anchorPlacement:null,customHookPlacement:null,doubleAnchorSetup:false,levelFour,pos:V(site?.start.x??0,levelFour?terrainHeight(site?.start.x??0,ravineStartZ):0,ravineStartZ),vel:V(),yaw:0,steer:0,steerAngle:0,throttle:0,brake:0,hook:false,winch:false,winchOut:false,parkingBrake:false,boomDeployed:false,boomAngle:.36,boomSwing:0,boomExtension:0,boomControl:0,boomExtendControl:0,boomSwingControl:0,liftDeployed:false,liftHeight:0,liftExtension:0,liftControl:0,liftExtendControl:0,liftHydraulicX:0,liftHydraulicY:0,gridWidth:0,armsClosed:false,riggersDeployed:false,suspension:{pitch:0,roll:0,heave:0},support:null,padContacts:[],supportRatio:0,cableLength:14,tension:0,pickPos:V(firstJob.x,levelFour?terrainHeight(firstJob.x,firstJob.z):0,firstJob.z),pickVel:V(),pickYaw:-.18,pickYawVel:0,cameraYaw:0,cameraPitch:.24,presetYaw:0,presetPitch:0,zoom:truckCameraZoom(type),cameraMode:(site?.kind==='woodland'||site?.kind==='desert')?'chase':levelFour?'ravine':cameraMode,orbitFocus:'truck',drag:null,pointers:new Map(),lastHud:0,jobIndex:careerRef.current.job,jobDone:false,dropoffArrived:false,dropoffComplete:false,autoUnload:false,autoLoad:false,heavyRecovery:firstJob.kind==='heavy',loaded:false,strapsOn:false,bedTilt:false,bedSlide:0,bedProgress:0,bedSlideControl:0,bedTiltControl:0,recoveryDamage:0,bedContactLatch:false,rollbackLoadX:0,rollbackLoadYaw:0,rollbackLoadZ:0,rollbackBlocked:false,pickRoll:firstJob.roll??0,pickRollVel:0,secondary:{mesh:secondaryPickup,contactHull:secondaryPickup.userData.rollHull,active:!!firstJob.second,pos:V(firstJob.second?.x??-22,levelFour?terrainHeight(firstJob.second?.x??-22,firstJob.second?.z??-106):0,firstJob.second?.z??-106),vel:V(),yaw:firstJob.second?.yaw??-.1,yawVel:0,roll:firstJob.second?.roll??0,rollVel:0},recoveryCables,riggingAnchors,hookPoint:0,hookRedirect:0,winchSpeed,recoveryLines:[{connected:false,point:0,redirect:0,target:0,spool:20,motor:0,tension:0,doubled:false,strain:0,stalled:false,previousDistance:null},{connected:false,point:1,redirect:0,target:0,spool:20,motor:0,tension:0,doubled:false,strain:0,stalled:false,previousDistance:null}],type,tools};
-  const towBar=type.id==='hercules'?box(scene,'articulated tow bar',[.15,.15,1],[0,0,0],0x666755):null;
-  if(towBar)towBar.visible=false;
-  const updateDust=towBar?trackedDust(THREE,scene):null;
+  const updateTowBar=type.id==='hercules'&&pickup.userData.towMounts?
+   trackedTowBar(THREE,scene,truck.userData.towMounts,pickup.userData.towMounts):null;
+  const updateDust=type.id==='hercules'?trackedDust(THREE,scene):null;
   const updateDesertAmbience=site?.kind==='desert'?createDesertAmbience(THREE,scene,(kind,x,z,state)=>{
    if(!settingsRef.current.soundMuted&&settingsRef.current.soundVolume!==0){
     audioRef.current?.desertEvent(kind,x,z,state);
@@ -863,8 +864,8 @@ export default function TowingGame(){
      }else{
       // Wheel-lift: hitch is fixed to the truck, and the trailing axle rolls behind it.
       // Never aim the car at the hitch: that causes 180-degree flips at rest.
-      const hitchDistance=tracked?3.55:liftHitchDistance(s);const hitch=s.pos.clone().addScaledVector(forward,-hitchDistance);
-      const drawbar=tracked?5.1:s.type.id==='offroad'?1.55*s.pickup.userData.scale:1.55;
+      const hitchDistance=tracked?HERCULES_PINTLE.z:liftHitchDistance(s);const hitch=s.pos.clone().addScaledVector(forward,-hitchDistance);
+      const drawbar=tracked?TANK_TOW_DISTANCE-HERCULES_PINTLE.z:s.type.id==='offroad'?1.55*s.pickup.userData.scale:1.55;
       const previousHitch=s.prevHitch||hitch;
       const travel=hitch.clone().sub(previousHitch);
       const angle=towingYaw(s);
@@ -1071,13 +1072,7 @@ export default function TowingGame(){
      const speed=s.loaded?s.vel.length()*(s.tankTowReverse?-1:1):s.pickVel.length();
      moveTracks(THREE,s.pickup.userData.tracks,speed,s.tankTrackReady?speed:0,dt);
    }
-   if(towBar){
-     towBar.visible=s.loaded;
-     const a=s.pos.clone().add(V(-3.1*Math.sin(s.yaw),.72,3.1*Math.cos(s.yaw)));
-     const b=tankEye(s,s.tankTowReverse?-1:1);
-     const d=b.clone().sub(a);towBar.position.copy(a).lerp(b,.5);towBar.scale.z=d.length();
-     towBar.quaternion.setFromUnitVectors(V(0,0,1),d.normalize());
-   }
+   updateTowBar?.(s.loaded,s.tankTowReverse);
    // Update visible cable curves only once per rendered frame, using the
    // final target and boom poses instead of the previous substep's positions.
    if(s.type.id==='rotator')for(let i=0;i<2;i++){
@@ -1472,13 +1467,14 @@ export default function TowingGame(){
   if(!truck.tankTrackReady){setNotice('Service the Abrams track before coupling.');return;}
   if(!truck.parkingBrake||truck.hook||truck.bladeDepth>.02){setNotice('Park, disconnect the winch and raise the blade before coupling.');return;}
   const local=rollbackLocal(truck);
-  if(Math.abs(truck.pickPos.x)>7.5||Math.abs(local.x)>1.8||local.z<6.5||local.z>10){
-   setNotice('Pull the Abrams onto hardpack. Align the M88A2 rear 7–10 m ahead of the tank.');return;
-  }
   const angle=truck.pickYaw-truck.yaw;
-  const alignment=Math.cos(angle);
-  if(Math.abs(alignment)<.94){setNotice('Line up the two hulls end to end before coupling.');return;}
-  truck.tankTowReverse=alignment<0;
+  if(desertSurface(truck.pickPos.x,truck.pickPos.z).sand>.44){
+   setNotice('Pull the Abrams onto firm ground before coupling.');return;
+  }
+  if(!tankTowAlignment(local.x,local.z,angle)){
+   setNotice('Center the M88A2 rear pintle on the Abrams and line up both hulls end to end.');return;
+  }
+  truck.tankTowReverse=Math.cos(angle)<0;
   truck.loaded=true;truck.pickVel.set(0,0,0);truck.prevHitch=null;
   setNotice('TOW BAR COUPLED. Tow to the outpost, then apply PARK BRAKE.');
  };
@@ -1626,7 +1622,7 @@ export default function TowingGame(){
  </>;
  return <main className={'game-shell'+(menuOpen?' menu-active':'')+(cameraPanelOpen?' camera-active':'')}><div className={'scene'+(placingAnchor?' anchor-placement-scene':'')} ref={mount}/>
    {placingAnchor&&<div className="anchor-placement-hint" role="status"><b>{s?.customHookPlacement!==null?'SELECT CUSTOM HOOK':'PLACE GROUND ANCHOR'}</b><span>{s?.customHookPlacement!==null?'Tap a frame edge or bumper on the recovery vehicle.':'Tap a tree trunk or a clear spot to rig a temporary anchor.'}</span><button type="button" onClick={s?.customHookPlacement!==null?cancelCustomHook:cancelAnchorPlacement}>CANCEL PLACEMENT</button></div>}
-  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD .95 • HERCULES RECOVERY</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
+  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD .96 • TRACKED TOW BAR</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
   <div className={'game-minimap '+(mapOpen?'map-expanded':'map-collapsed')} style={{position:'absolute',left:12,bottom:195,zIndex:9,width:mapOpen?146:106,height:mapOpen?166:36,pointerEvents:'auto',border:'2px solid #f3c851',borderRadius:12,background:'rgba(9,20,30,.88)',color:'#fff',boxShadow:'0 3px 14px #0008',padding:6,boxSizing:'border-box'}}>
    <button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(v=>!v)} style={{fontSize:11,fontWeight:800,width:'100%',background:'transparent',border:0,color:'white'}}>{mapOpen?'MAP −':'MAP +'}</button>
    {mapOpen&&<svg viewBox="0 0 140 140" width="132" height="132" aria-label="Map of recovery vehicles and destination">
