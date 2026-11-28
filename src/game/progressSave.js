@@ -20,7 +20,7 @@ export function captureRecoverySave(career,s){
  secondary:{pos:vec(s.secondary.pos),yaw:s.secondary.yaw,roll:s.secondary.roll,active:s.secondary.active},
  equipment:Object.fromEntries(['parkingBrake','riggersDeployed','boomDeployed','boomAngle','boomSwing','boomExtension',
  'liftDeployed','liftHeight','liftExtension','gridWidth','armsClosed','loaded','strapsOn','bedTilt','bedSlide','bedProgress','hook',
- 'hookPoint','hookRedirect','cableLength','woodlandExtracted','bladeDepth','sandSink','rollbackLoadX','rollbackLoadYaw','rollbackLoadZ','recoveryDamage','siteFailed','autoLoad','autoUnload','dropoffArrived','dropoffComplete','winchSpeed']
+ 'hookPoint','hookRedirect','cableLength','woodlandExtracted','tankTrackReady','tankWinchEnd','tankTowReverse','bladeDepth','sandSink','rollbackLoadX','rollbackLoadYaw','rollbackLoadZ','recoveryDamage','siteFailed','autoLoad','autoUnload','dropoffArrived','dropoffComplete','winchSpeed']
  .map(k=>[k,s[k]])),
  anchors:s.riggingAnchors.slice(3,5).map(a=>vec(a.pos)),
  anchorSetup:s.riggingAnchors.slice(3,5).map(a=>({capacity:a.capacity,tree:!!a.tree,ballast:!!a.ballast})),
@@ -58,6 +58,12 @@ export function restoreRecoverySave(s,saved,V){
  s.secondary.roll=saved.secondary.roll;s.secondary.rollVel=0;
  s.secondary.active=!!saved.secondary.active;s.secondary.mesh.visible=s.secondary.active;
  for(const [key,value] of Object.entries(saved.equipment))if(key in s)s[key]=value;
+ if(s.type.id==='hercules'){
+  s.tankTrackReady=!!s.loaded||saved.equipment.tankTrackReady===true;
+  s.tankTowReverse=saved.equipment.tankTowReverse===true;
+  s.tankWinchEnd=saved.equipment.tankWinchEnd===-1?-1:1;
+  if(saved.equipment.tankWinchEnd===undefined)s.hook=false;
+ }
  s.parkingBrake=parkingBrakeForRiggers(s.parkingBrake,s.riggersDeployed);
  if(s.type.id==='flatbed'){const legacy=saved.equipment.bedTilt?1:0;const limit=n=>Math.max(0,Math.min(1,n));s.bedSlide=validNum(saved.equipment.bedSlide)?limit(saved.equipment.bedSlide):legacy;s.bedProgress=validNum(saved.equipment.bedProgress)?limit(saved.equipment.bedProgress):legacy;if(s.bedProgress>.001)s.bedSlide=1;s.bedTilt=s.bedProgress>.001;s.bedSlideControl=0;s.bedTiltControl=0;if(s.bedSlide>.001||s.bedProgress>.001||s.hook)s.parkingBrake=true;}
  for(let i=0;i<2;i++){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cableBreaks,desertSurface,desertHeight,trackMotion,damagedTrackSpeed} from './trackedRecovery.js';
+import {cableBreaks,desertSurface,desertHeight,trackMotion,damagedTrackSpeed,tankAhead,trackServiceReady} from './trackedRecovery.js';
 import {migrateJobIndex} from './tandemRecovery.js';
 test('the desert gives road tracks more grip than loose sand and supports pivot steering',()=>{
  assert.ok(desertSurface(0,-100).traction>desertSurface(12,-100).traction);
@@ -21,4 +21,14 @@ test('the return road climbs a ridge and damaged tracks resist motion and stop q
  assert.ok(desertHeight(0,-112)>desertHeight(0,-143)+3);
  assert.ok(damagedTrackSpeed(1,1,true,.1)<damagedTrackSpeed(1,0,true,.1));
  assert.equal(damagedTrackSpeed(.6,1,false,.15),0);
+});
+test('the main winch faces forward and track service requires a stationary, extracted casualty',()=>{
+ assert.ok(tankAhead(12,0,Math.PI/2));
+ assert.ok(!tankAhead(12,0,-Math.PI/2));
+ assert.ok(!tankAhead(12,7,Math.PI/2));
+ const road=desertSurface(7,-143),sand=desertSurface(12,-143);
+ assert.ok(trackServiceReady(road,0,0,12,true,false));
+ assert.ok(!trackServiceReady(sand,0,0,12,true,false));
+ assert.ok(!trackServiceReady(road,0,0,12,true,true));
+ assert.ok(!trackServiceReady(road,0,.4,12,true,false));
 });
