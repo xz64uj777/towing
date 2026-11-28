@@ -22,3 +22,11 @@ export function damagedTrackSpeed(speed,sand,powered,seconds){
  const drag=powered?.14+.29*sand:3.8+.9*sand;
  return Math.max(0,speed-drag*seconds);
 }
+
+export function tankAhead(x,z,yaw){
+ return x*Math.sin(yaw)-z*Math.cos(yaw)>3 && Math.abs(x*Math.cos(yaw)+z*Math.sin(yaw))<5;
+}
+
+export function trackServiceReady(surface,truckSpeed,tankSpeed,distance,parked,connected){
+ return surface.sand<=.44&&truckSpeed<.25&&tankSpeed<.25&&distance<=18&&parked&&!connected;
+}
