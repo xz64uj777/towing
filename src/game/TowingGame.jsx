@@ -262,9 +262,11 @@ function makeVehicle(scene,{name,color,pos,scale=1,kind='pickup'}) {
     }
   }
   const blade=kind==='hercules'?box(body,'hydraulic ground spade',[3.42,.64,.32],[0,.85,-3.04],0x87755a):null;
+  // The tracked recovery boom points toward the front spade (-Z), not the rear tow hitch.
+  if(blade)boomPivot.rotation.y=Math.PI;
   if(blade)for(const side of [-1,1]){
-   const arm=box(body,'A-frame boom leg',[.28,.31,3.2],[side*.73,0,1.55],0x958567);
-   arm.rotation.y=-side*.30;boomTilt.add(arm);
+   const arm=box(boomTilt,'A-frame boom leg',[.28,.31,3.2],[side*.73,0,1.55],0x958567);
+   arm.rotation.y=-side*.30;
   }
   root.userData={body,wheels,tracks,blade,collisionBounds,tireBands,deckTies,scale,towPitchPivot,bed,straps,recoveryStructure,boomPivot,boomTilt,boomSleeve,boomTip,boomCylinders,underliftPivot,underliftInner,underliftHead,liftCross,liftCylinders,forks,outriggers,supportPads};
   return root;
@@ -683,14 +685,14 @@ export default function TowingGame(){
     }
     if(equip.boomPivot){
       // Medium wrecker: fixed vertical plane. Heavy rotator: slewing turntable.
-      equip.boomPivot.rotation.y=s.type.id==='rotator'&&s.boomDeployed?s.boomSwing:0;
+      equip.boomPivot.rotation.y=tracked?Math.PI:s.type.id==='rotator'&&s.boomDeployed?s.boomSwing:0;
       equip.boomTilt.rotation.x=s.boomDeployed?-(.12+s.boomAngle):-.10;
       equip.boomSleeve.position.z=2.49+s.boomExtension*.5;
       equip.boomSleeve.scale.z=1+s.boomExtension/1.62;
       equip.boomTip.position.z=3.25+s.boomExtension;
       equip.recoveryStructure.updateWorldMatrix(true,true);
       for(const {mesh,side} of equip.boomCylinders){
-        const a=V(side*.48,1.86,1.71);
+        const a=V(side*.48,1.86,tracked?.55:1.71);
         const b=equip.recoveryStructure.worldToLocal(equip.boomTilt.localToWorld(V(side*.25,-.10,1.19)));
         const d=b.clone().sub(a);
         mesh.position.copy(a).addScaledVector(d,.5);
@@ -1601,7 +1603,7 @@ export default function TowingGame(){
  </>;
  return <main className={'game-shell'+(menuOpen?' menu-active':'')+(cameraPanelOpen?' camera-active':'')}><div className={'scene'+(placingAnchor?' anchor-placement-scene':'')} ref={mount}/>
    {placingAnchor&&<div className="anchor-placement-hint" role="status"><b>{s?.customHookPlacement!==null?'SELECT CUSTOM HOOK':'PLACE GROUND ANCHOR'}</b><span>{s?.customHookPlacement!==null?'Tap a frame edge or bumper on the recovery vehicle.':'Tap a tree trunk or a clear spot to rig a temporary anchor.'}</span><button type="button" onClick={s?.customHookPlacement!==null?cancelCustomHook:cancelAnchorPlacement}>CANCEL PLACEMENT</button></div>}
-  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD .93 • DESERT AMBIENCE</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
+  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD .94 • TRACKED ORIENTATION</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
   <div className={'game-minimap '+(mapOpen?'map-expanded':'map-collapsed')} style={{position:'absolute',left:12,bottom:195,zIndex:9,width:mapOpen?146:106,height:mapOpen?166:36,pointerEvents:'auto',border:'2px solid #f3c851',borderRadius:12,background:'rgba(9,20,30,.88)',color:'#fff',boxShadow:'0 3px 14px #0008',padding:6,boxSizing:'border-box'}}>
    <button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(v=>!v)} style={{fontSize:11,fontWeight:800,width:'100%',background:'transparent',border:0,color:'white'}}>{mapOpen?'MAP −':'MAP +'}</button>
    {mapOpen&&<svg viewBox="0 0 140 140" width="132" height="132" aria-label="Map of recovery vehicles and destination">
