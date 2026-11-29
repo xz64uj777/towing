@@ -661,3 +661,13 @@
  -webkit-touch-callout:default;
 }
 .game-shell button.control{touch-action:none}
+
+/* Slightly larger options-menu targets; keep the compact grid on short screens. */
+.toolbar .menu-toggle{min-width:76px!important;height:32px!important;font-size:11px!important}
+.toolbar.menu-open .toolbar-panel{width:min(252px,calc(100vw - 18px - env(safe-area-inset-left) - env(safe-area-inset-right)))!important;gap:4px;padding:6px!important;max-height:calc(100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;overflow-y:auto!important;overscroll-behavior:contain}
+.toolbar.menu-open .toolbar-panel button,.toolbar.menu-open .toolbar-panel select,.toolbar.menu-open .toolbar-panel .checkpoint-actions button{height:auto!important;min-height:32px!important;font-size:11px!important;padding:4px!important}
+.toolbar.menu-open .toolbar-panel .checkpoint-caption{height:auto;min-height:24px;font-size:10px;line-height:1.2;white-space:normal}
+@media(orientation:landscape) and (max-height:540px){
+ .toolbar.menu-open .toolbar-panel{width:min(318px,calc(100vw - 18px - env(safe-area-inset-left) - env(safe-area-inset-right)))!important;max-height:calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important}
+ .toolbar.menu-open .toolbar-panel button,.toolbar.menu-open .toolbar-panel select,.toolbar.menu-open .toolbar-panel .checkpoint-actions button{min-height:30px!important;font-size:10px!important}
+}
