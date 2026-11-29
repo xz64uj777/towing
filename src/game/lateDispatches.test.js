@@ -6,7 +6,7 @@ import {lateJobs,lateByIndex,cableUpward} from './lateDispatches.js';
 import {siteConfig,siteHeight,siteSlope,siteSurface,siteGravity,siteRecoveryReady,createDispatchSite,constrainSiteTruck} from './dispatchSites.js';
 import {pointFrom,foldAngle,trailerSpawn,TRACTOR,TRAILER_YAW,TRAILER_NOSE,TRACTOR_REAR,GOALS,leftHighway,createState as jackknifeState,step as stepJackknife,recoveryReady as jackknifeReady,job as jackknifeJob,TRACTOR_MASS,TRAILER_MASS,FORCE_SCALE} from './interstateJackknife.js';
 import {BUS,GOAL as BUS_GOAL,height as snowHeight,restingPitch,gradeAt,surface as snowSurface,createState as busState,step as stepBus,recoveryReady as busReady,job as busJob,FAIL_X} from './snowbankBus.js';
-import {HANG_X,EDGE_FAIL,DECK_Y,GOAL as GARAGE_GOAL,COLUMNS,createState as hangState,step as stepHang,boomStrikesStructure,carStrikesStructure,job as hangJob,mediumHookCounts,CAR_MASS} from './garageHangOff.js';
+import {HANG_X,EDGE_FAIL,DECK_Y,DECK_EDGE_X,deckContactHeight,GOAL as GARAGE_GOAL,COLUMNS,createState as hangState,step as stepHang,boomStrikesStructure,carStrikesStructure,job as hangJob,mediumHookCounts,CAR_MASS} from './garageHangOff.js';
 
 const bay=(pos,roll=0)=>({pos,roll});
 function unit(x,z,yaw,roll=0){
@@ -215,4 +215,17 @@ test('a steep pitch in an older snowbank save settles at the axle grade with sla
  for(let i=0;i<720;i++)stepBus(bus,1/120);
  assert.ok(Math.abs(bus.late.pitch-restingPitch(BUS.x,BUS.z,BUS.yaw))<.01);
  assert.ok(Math.abs(bus.late.pitchVel)<.01);
+});
+
+test('garage deck ends at the contact lip and a hanging nose can sit below it outside',()=>{
+ const scene=new THREE.Scene();
+ createDispatchSite(THREE,scene,12);
+ const deck=scene.getObjectByName('parking deck slab');
+ assert.equal(deck.position.x+deck.geometry.parameters.width/2,DECK_EDGE_X);
+ const samples=[{x:0,y:.15,z:-1.5},{x:0,y:.15,z:1.5}];
+ const y=terrainContactHeight(samples,HANG_X,-90,Math.PI/2,-.78,0,deckContactHeight);
+ const rotation=new THREE.Euler(-.78,-Math.PI/2,0,'YXZ');
+ const [nose,tail]=samples.map(p=>new THREE.Vector3(p.x,p.y,p.z).applyEuler(rotation));
+ assert.ok(HANG_X+nose.x>DECK_EDGE_X&&y+nose.y<DECK_Y);
+ assert.ok(HANG_X+tail.x<DECK_EDGE_X&&y+tail.y>=DECK_Y);
 });
