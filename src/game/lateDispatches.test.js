@@ -5,7 +5,7 @@ import {terrainContactHeight} from "./rollContact.js";
 import {lateJobs,lateByIndex,cableUpward} from './lateDispatches.js';
 import {siteConfig,siteHeight,siteSlope,siteSurface,siteGravity,siteRecoveryReady,createDispatchSite,constrainSiteTruck} from './dispatchSites.js';
 import {pointFrom,foldAngle,trailerSpawn,TRACTOR,TRAILER_YAW,TRAILER_NOSE,TRACTOR_REAR,GOALS,leftHighway,createState as jackknifeState,step as stepJackknife,recoveryReady as jackknifeReady,job as jackknifeJob,TRACTOR_MASS,TRAILER_MASS,FORCE_SCALE} from './interstateJackknife.js';
-import {BUS,GOAL as BUS_GOAL,height as snowHeight,gradeAt,surface as snowSurface,createState as busState,step as stepBus,recoveryReady as busReady,job as busJob,FAIL_X} from './snowbankBus.js';
+import {BUS,GOAL as BUS_GOAL,height as snowHeight,restingPitch,gradeAt,surface as snowSurface,createState as busState,step as stepBus,recoveryReady as busReady,job as busJob,FAIL_X} from './snowbankBus.js';
 import {HANG_X,EDGE_FAIL,DECK_Y,GOAL as GARAGE_GOAL,COLUMNS,createState as hangState,step as stepHang,boomStrikesStructure,carStrikesStructure,job as hangJob,mediumHookCounts,CAR_MASS} from './garageHangOff.js';
 
 const bay=(pos,roll=0)=>({pos,roll});
@@ -96,11 +96,12 @@ test('snowbank is slicker than the road and the bus needs both lines to come up'
  assert.ok(siteGravity(11,BUS.x,BUS.z,.36).x<.55);
  const held=busRig();
  for(let i=0;i<120*4;i++)stepBus(held,1/120,{loads:[{tension:0,motor:0},{tension:0,motor:0}]});
- assert.ok(held.late.pitch<-.45);
+ assert.ok(held.late.pitch<-.08);
+ assert.ok(Math.abs(held.late.pitch-restingPitch(BUS.x,BUS.z,BUS.yaw))<.01);
  assert.equal(held.late.lines[0]||held.late.lines[1],false);
  const lifted=busRig();
- for(let i=0;i<120*4;i++)stepBus(lifted,1/120,{loads:[{tension:18000,motor:1},{tension:18000,motor:1}]});
- assert.ok(lifted.late.pitch>held.late.pitch+.25);
+ for(let i=0;i<120*4;i++)stepBus(lifted,1/120,{upward:25000,loads:[{tension:18000,motor:1},{tension:18000,motor:1}]});
+ assert.ok(lifted.late.pitch>held.late.pitch+.08);
  assert.equal(lifted.late.lines[0]&&lifted.late.lines[1],true);
  const one=busRig();one.pickPos.x=BUS_GOAL.x;one.pickPos.z=BUS_GOAL.z;one.pickRoll=0;one.late.pitch=0;one.late.lines=[true,false];
  assert.equal(busReady(bay(one.pickPos,0),null,one.late),false);
@@ -194,4 +195,12 @@ test('pitched and rolled contacts clear the snowbank across both ends of the bus
   assert.ok(clearance.every(gap=>gap>=0));
   assert.ok(Math.min(...clearance)<.01);
  }
+});
+
+test('a steep pitch in an older snowbank save settles at the axle grade with slack lines',()=>{
+ const bus=busRig();
+ bus.late.pitch=-1.15;
+ for(let i=0;i<720;i++)stepBus(bus,1/120);
+ assert.ok(Math.abs(bus.late.pitch-restingPitch(BUS.x,BUS.z,BUS.yaw))<.01);
+ assert.ok(Math.abs(bus.late.pitchVel)<.01);
 });

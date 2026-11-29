@@ -2,7 +2,7 @@
 // Both rotator lines have to take weight. One lead is enough to swing the bus.
 export const LEVEL=12;
 export const BUS_MASS=12;
-export const BUS={x:4.4,z:-102,yaw:Math.PI/2,roll:.2,pitch:-.74,span:2.2};
+export const BUS={x:4.4,z:-102,yaw:Math.PI/2,roll:.2,span:2.2};
 export const GOAL={x:-1.6,z:-102,r:3.3};
 export const START={x:-2.4,z:-118};
 export const FAIL_X=10.2;
@@ -32,19 +32,24 @@ const inBay=(pos,roll)=>Math.abs(roll)<.28&&Math.hypot(pos.x-GOAL.x,pos.z-GOAL.z
 export function recoveryReady(primary,_secondary,late){
  return !!late&&!late.failed&&late.lines[0]&&late.lines[1]&&Math.abs(late.pitch)<.2&&inBay(primary.pos,primary.roll);
 }
-export function createState(){return {pitch:BUS.pitch,pitchVel:0,lines:[false,false],rigNote:false,failed:false};}
+const FRONT_AXLE=3.45,REAR_AXLE=3.25;
+export function restingPitch(x,z,yaw){
+ const dx=Math.sin(yaw),dz=-Math.cos(yaw);
+ const front=height(x+FRONT_AXLE*dx,z+FRONT_AXLE*dz);
+ const rear=height(x-REAR_AXLE*dx,z-REAR_AXLE*dz);
+ return Math.atan2(front-rear,FRONT_AXLE+REAR_AXLE);
+}
+export function createState(){return {pitch:restingPitch(BUS.x,BUS.z,BUS.yaw),pitchVel:0,lines:[false,false],rigNote:false,failed:false};}
 export function step(s,dt,input={}){
  const state=s.late;if(!state||state.failed)return {};
  const loads=input.loads??[];
  for(let i=0;i<2;i++)if(loads[i]?.motor>0&&loads[i].tension>=1000)state.lines[i]=true;
- const slope=gradeAt(s.pickPos.x,s.pickPos.z);
- const downhill=Math.max(0,-(slope.x*Math.sin(s.pickYaw)-slope.z*Math.cos(s.pickYaw)));
- const lift=(loads[0]?.tension>0?loads[0].tension:0)+(loads[1]?.tension>0?loads[1].tension:0);
- const liftAcc=Math.min(lift,42000)/(BUS_MASS*9000);
+ const grade=restingPitch(s.pickPos.x,s.pickPos.z,s.pickYaw);
+ const lift=Math.min(42000,Math.max(0,input.upward??0))/42000;
+ const target=grade+lift*.16;
  const onRoad=s.pickPos.x<2.3&&s.pickPos.x>-7;
- let acc=-.22*downhill+liftAcc;
- if(onRoad)acc+=-state.pitch*2.4;
- state.pitchVel=Math.max(-.8,Math.min(.8,(state.pitchVel+acc*dt)*Math.exp(-1.5*dt)));
+ const acc=(target-state.pitch)*6;
+ state.pitchVel=Math.max(-.8,Math.min(.8,(state.pitchVel+acc*dt)*Math.exp(-4.5*dt)));
  state.pitch=Math.max(-1.15,Math.min(.45,state.pitch+state.pitchVel*dt));
  if(s.pickPos.x>FAIL_X){state.failed=true;return {fail:'RECOVERY FAILED: The bus slid off the mountain road. MENU → RESTART JOB.'};}
  if((!state.lines[0]||!state.lines[1])&&!state.rigNote&&onRoad&&Math.abs(state.pitch)<.25&&inBay(s.pickPos,s.pickRoll??0)){
@@ -70,7 +75,7 @@ export function dress(T,bus){
  }
  const scale=bus.userData.scale;
  for(const wheel of bus.userData.wheels??[]){
-  wheel.position.z=wheel.position.z<0?-3.45:3.25;
+  wheel.position.z=wheel.position.z<0?-FRONT_AXLE:REAR_AXLE;
   for(const side of [-1,1])for(let i=0;i<16;i++){
    const angle=i*Math.PI/8;
    points.push({x:wheel.position.x+side*.10*scale,y:wheel.position.y+Math.cos(angle)*.48*scale,
