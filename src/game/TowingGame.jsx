@@ -111,7 +111,7 @@ const RECOVERY_POINTS=[
 const casualtyClearance=s=>{
  const points=s.pickup.userData.terrainContacts;
  if(!points)return rollContactOffset(s.pickup.userData.rollHull,s.pickRoll);
- return terrainContactHeight(points,s.pickPos.x,s.pickPos.z,s.pickYaw,s.late?.pitch??0,s.pickRoll,snowbankHeight)-s.pickPos.y;
+ return terrainContactHeight(points,s.pickPos.x,s.pickPos.z,s.pickYaw,s.late?.pitch??0,s.pickRoll,s.pickup.userData.contactTerrain??snowbankHeight)-s.pickPos.y;
 };
 const recoveryLift=target=>target.lift??(target.contactHull?rollContactOffset(target.contactHull,target.roll):.65);
 const recoveryAnchor=(target,point)=>target.pos.clone().add(V(0,recoveryLift(target),0)).add(V(point.x,point.y,point.z*(target.span??1)).applyEuler(new THREE.Euler(target.pitch??0,-target.yaw,target.roll,'YXZ')));
@@ -133,7 +133,7 @@ const nextAnchorSlot=(anchors,current)=>{const choices=anchors.map((a,i)=>a.pos|
 const winchSpeedFactor=speed=>({fine:.35,medium:1,high:2.4}[speed]??1);
 const isDitchPull=s=>s.type.id==='medium'&&JOBS[s.jobIndex%JOBS.length].kind==='recovery'&&!s.loaded;
 // Match the actual rendered pickup's grounded pose and scaled attachment point.
-const ordinaryEye=s=>{if(s.type.id==='hercules')return tankEye(s,s.tankWinchEnd);const point=RECOVERY_POINTS[s.hookPoint];if(!isDitchPull(s))return recoveryAnchor(s.type.id==='rotator'?primaryRecoveryTarget(s):{pos:s.pickPos,yaw:s.pickYaw,roll:0},point);const k=s.pickup.userData.scale,p=ditchContactPose(s.pickPos.x,s.pickPos.z,s.pickYaw,k);return V(s.pickPos.x,p.height,s.pickPos.z).add(V(point.x*k,point.y*k,point.z*k).applyEuler(new THREE.Euler(p.pitch,-s.pickYaw,p.roll,'YXZ')));};
+const ordinaryEye=s=>{if(s.type.id==='hercules')return tankEye(s,s.tankWinchEnd);const point=RECOVERY_POINTS[s.hookPoint];if(!isDitchPull(s))return recoveryAnchor(s.type.id==='rotator'||s.pickup.userData.terrainContacts?primaryRecoveryTarget(s):{pos:s.pickPos,yaw:s.pickYaw,roll:0},point);const k=s.pickup.userData.scale,p=ditchContactPose(s.pickPos.x,s.pickPos.z,s.pickYaw,k);return V(s.pickPos.x,p.height,s.pickPos.z).add(V(point.x*k,point.y*k,point.z*k).applyEuler(new THREE.Euler(p.pitch,-s.pickYaw,p.roll,'YXZ')));};
 const AUTO_RECOVERY_SAVE_KEY='towing-autosave-v1';
 const loadCareer=()=>{
  let saved={};
@@ -1074,7 +1074,7 @@ export default function TowingGame(){
      const onDeck=isRollback&&(s.loaded||(s.hook&&rollbackAligned(localCar.x,rollbackYawError(s),s.pickup.userData.scale)&&localCar.z>=rollbackStop(deck)-.1&&localCar.z<=rollbackGroundLimit(deck,s.pickup.userData.scale)));
      const carPose=onDeck?rollbackPose(deck,localCar.z,s.pickup.userData.scale,rollbackReverse(s)):{height:0,pitch:0};
      if(isRollback)s.pickPos.y=s.pos.y+rollbackContactHeight(carPose,s.pickup.userData.scale);
-     s.pickup.position.y=isRollback?s.pickPos.y:(s.type.id==='rotator'?s.pickPos.y+casualtyClearance(s):s.pickPos.y);
+     s.pickup.position.y=isRollback?s.pickPos.y:(s.type.id==='rotator'||s.pickup.userData.terrainContacts?s.pickPos.y+casualtyClearance(s):s.pickPos.y);
      if(isRollback){s.pickup.rotation.order='YXZ';s.pickup.rotation.x=carPose.pitch;}
     if(s.pickup.userData.towPitchPivot){
       const frontAxleLift=s.loaded&&s.type.id!=='flatbed'?.20+s.liftHeight*.58:0;
@@ -1735,7 +1735,7 @@ export default function TowingGame(){
  </>;
  return <main className={'game-shell'+(menuOpen?' menu-active':'')+(cameraPanelOpen?' camera-active':'')}><div className={'scene'+(placingAnchor?' anchor-placement-scene':'')} ref={mount}/>
    {placingAnchor&&<div className="anchor-placement-hint" role="status"><b>{s?.customHookPlacement!==null?'SELECT CUSTOM HOOK':'PLACE GROUND ANCHOR'}</b><span>{s?.customHookPlacement!==null?'Tap a frame edge or bumper on the recovery vehicle.':'Tap a tree trunk or a clear spot to rig a temporary anchor.'}</span><button type="button" onClick={s?.customHookPlacement!==null?cancelCustomHook:cancelAnchorPlacement}>CANCEL PLACEMENT</button></div>}
-  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.08 • BUS WHEEL ARCHES</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
+  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.09 • GARAGE DECK EDGE</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
   <div className={'game-minimap '+(mapOpen?'map-expanded':'map-collapsed')} style={{position:'absolute',left:12,bottom:195,zIndex:9,width:mapOpen?146:106,height:mapOpen?166:36,pointerEvents:'auto',border:'2px solid #f3c851',borderRadius:12,background:'rgba(9,20,30,.88)',color:'#fff',boxShadow:'0 3px 14px #0008',padding:6,boxSizing:'border-box'}}>
    <button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(v=>!v)} style={{fontSize:11,fontWeight:800,width:'100%',background:'transparent',border:0,color:'white'}}>{mapOpen?'MAP −':'MAP +'}</button>
    {mapOpen&&<svg viewBox="0 0 140 140" width="132" height="132" aria-label="Map of recovery vehicles and destination">
