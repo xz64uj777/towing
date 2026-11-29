@@ -63,17 +63,42 @@ function addBox(T,scene,name,size,pos,mat){
  mesh.name=name;mesh.position.set(pos[0],pos[1],pos[2]);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;
 }
 export function dress(T,bus){
- bus.traverse(o=>{if(o.name==='delivery cargo body')o.visible=false;});
+ bus.userData.body.visible=false;
  const yellow=material(T,0xf0c53a,.62,.08),black=material(T,0x1c2124,.5,.2),red=material(T,0xb4332c,.5,.1);
- addBox(T,bus,'school bus body',[2.28,2.05,8.7],[0,2.02,0],yellow);
+ addBox(T,bus,'school bus body',[2.28,1.85,8.7],[0,2.12,0],yellow);
  for(let z=-3.1;z<=3.2;z+=1.05)for(const side of [-1,1])addBox(T,bus,'school bus window',[.06,.52,.78],[side*1.16,2.35,z],black);
  addBox(T,bus,'school bus rub rail',[2.34,.1,8.5],[0,1.35,0],black);
  addBox(T,bus,'school bus stop lamp',[.2,.16,.16],[0,3.12,-4.15],red);
- const points=[];
- for(const x of [-1.14,0,1.14])for(const z of [-4.35,-2.9,-1.45,0,1.45,2.9,4.35]){
-  points.push({x,y:.995,z},{x,y:3.045,z});
- }
  const scale=bus.userData.scale;
+ const archRadius=.48*scale+.055,axleY=.62*scale,skirtBottom=.45,skirtTop=1.22;
+ const axles=[-FRONT_AXLE,REAR_AXLE];
+ const sideProfile=new T.Shape();
+ sideProfile.moveTo(-4.35,skirtTop);
+ sideProfile.lineTo(-4.35,skirtBottom);
+ for(const axle of axles){
+  sideProfile.lineTo(axle-archRadius,skirtBottom);
+  sideProfile.lineTo(axle-archRadius,axleY);
+  sideProfile.absarc(axle,axleY,archRadius,Math.PI,0,true);
+  sideProfile.lineTo(axle+archRadius,skirtBottom);
+ }
+ sideProfile.lineTo(4.35,skirtBottom);
+ sideProfile.lineTo(4.35,skirtTop);
+ sideProfile.closePath();
+ const geometry=new T.ExtrudeGeometry(sideProfile,{depth:.065,bevelEnabled:false,curveSegments:16});
+ geometry.rotateY(-Math.PI/2);
+ for(const side of [-1,1]){
+  const skirt=new T.Mesh(geometry,yellow);
+  skirt.name='school bus wheel arch skirt';skirt.position.x=side*1.14+(side<0?.065:0);
+  skirt.castShadow=true;bus.add(skirt);
+ }
+ addBox(T,bus,'school bus chassis',[1.48,.23,8.35],[0,.78,0],black);
+ const points=[];
+ for(const x of [-1.14,1.14])for(const z of [-4.35,-2.85,0,2.65,4.35]){
+  points.push({x,y:skirtBottom,z});
+ }
+ for(const x of [-1.14,0,1.14])for(const z of [-4.35,-2.9,-1.45,0,1.45,2.9,4.35]){
+  points.push({x,y:1.195,z},{x,y:3.045,z});
+ }
  for(const wheel of bus.userData.wheels??[]){
   wheel.position.z=wheel.position.z<0?-FRONT_AXLE:REAR_AXLE;
   for(const side of [-1,1])for(let i=0;i<16;i++){

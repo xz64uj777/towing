@@ -168,10 +168,22 @@ test('new scenes build finite geometry and leave the recovery path clear',()=>{
  assert.ok(snow.getObjectByName('snowy mountain road'));assert.ok(snow.getObjectByName('roadside pine trunk'));
  const garage=new THREE.Scene();createDispatchSite(THREE,garage,12);
  assert.ok(garage.getObjectByName('parking deck slab'));assert.ok(garage.getObjectByName('garage column'));
- const bus=new THREE.Group();bus.userData.wheels=[{position:{z:-1.55}},{position:{z:1.55}}];
+ const bus=new THREE.Group(),donor=new THREE.Group();
+ bus.add(donor);bus.userData.body=donor;bus.userData.scale=1.05;
+ bus.userData.wheels=[{position:{x:1.06,y:.651,z:-1.55}},{position:{x:1.06,y:.651,z:1.55}}];
  lateByIndex(11).dress(THREE,bus);
  assert.ok(bus.getObjectByName('school bus body'));
  assert.ok(bus.userData.wheels[0].position.z<-3);
+ assert.equal(donor.visible,false);
+ bus.updateMatrixWorld(true);
+ const skirts=bus.children.filter(o=>o.name==='school bus wheel arch skirt');
+ assert.equal(skirts.length,2);
+ for(const wheel of bus.userData.wheels){
+  const ray=new THREE.Raycaster(new THREE.Vector3(2,wheel.position.y,wheel.position.z),new THREE.Vector3(-1,0,0));
+  assert.equal(ray.intersectObjects(skirts).length,0,'wheel center has a clear opening');
+ }
+ const betweenAxles=new THREE.Raycaster(new THREE.Vector3(2,.65,0),new THREE.Vector3(-1,0,0));
+ assert.ok(betweenAxles.intersectObjects(skirts).length>0);
  const tractor=new THREE.Group(),trailer=new THREE.Group();
  tractor.userData.wheels=[];trailer.userData.wheels=[{position:{z:-1}},{position:{z:1}}];
  lateByIndex(10).dress(THREE,tractor,trailer);
