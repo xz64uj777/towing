@@ -10,6 +10,7 @@ import {resolveVehicleContact,wheelLiftContactRear} from './vehicleContact.js';
 import {TANDEM_SITE_INDEX,TANDEM_HELPER,isSupportLine,lineLimit,tandemComplete,noteTandemUse,switchTandemControl,migrateJobIndex,controlledTruck,lineOwner,ownerHasCable,linePowerReady,stopTruckInputs,makeHelperState,stepHelper,tandemDriveBlock} from './tandemRecovery.js';
 import {siteConfig,siteHeight,siteSlope,siteGravity,WOODLAND_SITE_INDEX,woodlandTrailCenter,woodlandOnFirmTrail,createDispatchSite,bridgeEdgeExceeded,constrainSiteTruck,siteRecoveryReady,siteGoalReached,checkpointSiteCompatible} from './dispatchSites.js';
 import {lateJobs,lateByIndex,cableUpward,bindLate} from './lateDispatches.js';
+import {jackknifeObjective,OBJECTIVE as JACKKNIFE_OBJECTIVE} from './interstateJackknife.js';
 import {createLakeScene,lakeHeight,lakeSlope,lakeDownhillAcceleration,LAKE_SURFACE} from './lakeScene.js';
 import {RECOVERY_SAVE_KEY,captureRecoverySave,parseRecoverySave,restoreRecoverySave} from './progressSave.js';
 import {FRONT_WINCH_CRAWL,makeFrontWinch,frontWinchReach,woodlandBogged,frontWinchStep} from './woodlandRecovery.js';
@@ -520,6 +521,7 @@ export default function TowingGame(){
   if(firstJob.kind==='heavy'){pickup.rotation.order='YXZ';pickup.rotation.z=s.pickRoll;pickup.position.y=s.pickPos.y+rollContactOffset(pickup.userData.rollHull,s.pickRoll);secondaryPickup.rotation.order='YXZ';secondaryPickup.rotation.z=s.secondary.roll;secondaryPickup.position.y=s.secondary.pos.y+rollContactOffset(s.secondary.contactHull,s.secondary.roll);}
   lateByIndex(levelIndex)?.dress?.(THREE,pickup,secondaryPickup);
   s.late=lateByIndex(levelIndex)?.createState?.()??null;
+  if(site?.kind==='interstate')setNotice(JACKKNIFE_OBJECTIVE);
   if(Number.isFinite(s.late?.pitch)){pickup.rotation.order='YXZ';pickup.rotation.x=s.late.pitch;}
   if(levelFour)setCameraMode((site?.kind==='woodland'||site?.kind==='desert')?'chase':'ravine');
   const checkpoint=pendingRestore.current;
@@ -1712,7 +1714,7 @@ export default function TowingGame(){
  </>;
  return <main className={'game-shell'+(menuOpen?' menu-active':'')+(cameraPanelOpen?' camera-active':'')}><div className={'scene'+(placingAnchor?' anchor-placement-scene':'')} ref={mount}/>
    {placingAnchor&&<div className="anchor-placement-hint" role="status"><b>{s?.customHookPlacement!==null?'SELECT CUSTOM HOOK':'PLACE GROUND ANCHOR'}</b><span>{s?.customHookPlacement!==null?'Tap a frame edge or bumper on the recovery vehicle.':'Tap a tree trunk or a clear spot to rig a temporary anchor.'}</span><button type="button" onClick={s?.customHookPlacement!==null?cancelCustomHook:cancelAnchorPlacement}>CANCEL PLACEMENT</button></div>}
-  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.01 • RECOVERY GRIP</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
+  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.02 • JACKKNIFE OBJECTIVE</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
   <div className={'game-minimap '+(mapOpen?'map-expanded':'map-collapsed')} style={{position:'absolute',left:12,bottom:195,zIndex:9,width:mapOpen?146:106,height:mapOpen?166:36,pointerEvents:'auto',border:'2px solid #f3c851',borderRadius:12,background:'rgba(9,20,30,.88)',color:'#fff',boxShadow:'0 3px 14px #0008',padding:6,boxSizing:'border-box'}}>
    <button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(v=>!v)} style={{fontSize:11,fontWeight:800,width:'100%',background:'transparent',border:0,color:'white'}}>{mapOpen?'MAP −':'MAP +'}</button>
    {mapOpen&&<svg viewBox="0 0 140 140" width="132" height="132" aria-label="Map of recovery vehicles and destination">
@@ -1793,6 +1795,7 @@ export default function TowingGame(){
   {recoveryOpen&&s?.type.id==='rotator'&&[0,1].map(i=><button type="button" key={i} className={'action line-select line-'+(i===0?'a':'b')+(activeRecoveryLine===i?' active':'')} aria-pressed={activeRecoveryLine===i} onClick={()=>{if(activeRecoveryLine!==i){if(s.tandemHelper&&!switchTandemControl(s,i)){setNotice('Stop the current truck before switching.');return;}setRecoveryMotor(activeRecoveryLine,0);setActiveRecoveryLine(i);setSteerVisual(0);setBoomStick({x:0,y:0});if(s.tandemHelper){const a=controlledTruck(s);s.lastHud=0;changeCamera('chase');setNotice('TRUCK '+(i===0?'A':'B')+' • '+(a.parkingBrake?'PARKED — cable/riggers or brake engaged':'DRIVE READY'));}}}}>{s.tandemHelper?'TRUCK':'LINE'} {i===0?'A':'B'}</button>)}
  </div>
  {recoveryOpen&&<>
+  {currentSite?.kind==='interstate'&&s?.late&&<div className="lift-status" role="status">{jackknifeObjective(s)}</div>}
   {s?.type.id==='rotator'?<div className="equipment-row heavy-safety-row">
     <button type="button" className={'action brake-button '+(hud.parking?'active':'')} onClick={togglePark}>{s?.tandemHelper?(controlledTruck(s).parkingBrake?'RELEASE PARK':'APPLY PARK'):(hud.parking?'PARK ✓':'PARK BRAKE')}</button>
     <button type="button" disabled={!!s?.tandemHelper&&activeRecoveryLine===1} className={'action '+(hud.riggers?'active':'')} onClick={toggleRiggers}>{s?.tandemHelper&&activeRecoveryLine===1?'FIXED BOOM':hud.riggers?'RIGGERS RETRACT':'RIGGERS DEPLOY'}</button>
@@ -1890,7 +1893,7 @@ export default function TowingGame(){
      </div>
      <div className="equipment-row">
       <button type="button" className={'action '+(line.doubled?'active':'')} disabled={line.connected||!!s.tandemHelper} onClick={()=>toggleMovingBlock(i)}>{line.doubled?'2:1 BLOCK':'1:1 LINE'}</button>
-      {s.secondary.active?<button type="button" className="action" disabled={line.connected} onClick={()=>changeRecoveryTarget(i)}>TARGET {line.target+1}</button>:<button type="button" className="action" disabled={!!s.tandemHelper||s.recoveryLines.some(l=>l.connected)} onClick={()=>{setActiveRecoveryLine(0);startDoubleAnchorSetup();}}>TWO-POINT A</button>}
+      {s.secondary.active?<button type="button" className="action" disabled={line.connected} onClick={()=>changeRecoveryTarget(i)}>TARGET {currentSite?.kind==='interstate'?(line.target?'TRAILER':'CAB'):line.target+1}</button>:<button type="button" className="action" disabled={!!s.tandemHelper||s.recoveryLines.some(l=>l.connected)} onClick={()=>{setActiveRecoveryLine(0);startDoubleAnchorSetup();}}>TWO-POINT A</button>}
      </div>
      <div className={'equipment-row '+(s.secondary.active?'three-controls':'')}>
       {s.secondary.active&&<button type="button" className="action" disabled={s.recoveryLines.some(l=>l.connected)} onClick={()=>{setActiveRecoveryLine(0);startDoubleAnchorSetup();}}>2-POINT A</button>}
