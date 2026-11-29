@@ -39,6 +39,18 @@ export function surface(x){
 }
 export const leftHighway=p=>Math.abs(p.x)>15.7||p.z<-129.2||p.z>-58.5;
 const inBay=(goal,pos,roll)=>Math.abs(roll)<.28&&Math.hypot(pos.x-goal.x,pos.z-goal.z)<goal.r;
+export const OBJECTIVE='Separate the fifth wheel, right the cab and trailer, then pull each onto its marked shoulder.';
+export function jackknifeObjective(s){
+ if(s.siteFailed)return 'Recovery failed. Open Menu to restart.';
+ if(s.late?.coupled)return OBJECTIVE;
+ if(Math.abs(s.pickRoll)>=.28||Math.abs(s.secondary.roll)>=.28)return 'Fifth wheel released. Right the cab and trailer in either order.';
+ const cab=inBay(GOALS[0],s.pickPos,s.pickRoll);
+ const trailer=inBay(GOALS[1],s.secondary.pos,s.secondary.roll);
+ if(cab&&trailer)return 'Both units are on their shoulders.';
+ if(cab)return 'Cab clear. Winch the trailer into the blue shoulder zone.';
+ if(trailer)return 'Trailer clear. Winch the cab into the green shoulder zone.';
+ return 'Both upright. Pull the cab to green and the trailer to blue.';
+}
 export function recoveryReady(primary,secondary,late){
  return !!late&&!late.coupled&&inBay(GOALS[0],primary.pos,primary.roll)&&!!secondary?.pos&&inBay(GOALS[1],secondary.pos,secondary.roll);
 }
