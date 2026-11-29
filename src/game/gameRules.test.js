@@ -1059,3 +1059,11 @@ test('jackknife checkpoints retain the fifth-wheel state without mutating the sa
  fresh.late.coupled=true;
  assert.equal(saved.equipment.late.coupled,false);
 });
+
+test('stronger casualty side grip resists lateral pull without slowing straight rolling',()=>{
+ const surface={lateralGrip:.8,drag:.75};
+ const standard=recoverySurfaceVelocity(1,-1,0,0,.2,surface);
+ const heavier=recoverySurfaceVelocity(1,-1,0,0,.2,surface,1.85);
+ assert.ok(heavier.x<standard.x*.5);
+ assert.equal(heavier.z,standard.z);
+});
