@@ -15,7 +15,6 @@ const siteConfigCore=i=>i===5?{
 }:i===7?{
  kind:'quarry',start:{x:7,z:-83},goals:[{x:7,z:-93,r:4.2}],bounds:{minX:-22,maxX:22,minZ:-120,maxZ:-59}
 }:i===WOODLAND_SITE_INDEX?WOODLAND_SITE:i===DESERT_INDEX?DESERT_SITE:null;
-export const siteConfig=i=>lateByIndex(i)?.site??siteConfigCore(i);
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 export const woodlandTrailCenter=z=>8+5*Math.sin((z+69)/8);
 function woodlandGround(x,z){
@@ -47,6 +46,7 @@ export function bridgeGround(x,z){
  const channel=smooth(0,8,Math.min(z+116,-91-z));
  return -.12-6.2*channel+.10*Math.sin(x*.12)*channel;
 }
+export const siteConfig=i=>lateByIndex(i)?.site??siteConfigCore(i);
 export function siteHeight(i,x,z){
  const late=lateByIndex(i);if(late?.height)return late.height(x,z);
  if(i===DESERT_INDEX)return desertHeight(x,z);
