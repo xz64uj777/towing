@@ -49,6 +49,7 @@ export function bridgeGround(x,z){
 }
 export const siteConfig=i=>lateByIndex(i)?.site??siteConfigCore(i);
 export function siteHeight(i,x,z){
+ const height=extraSiteConfig(i)?.height;if(height)return height(x,z);
  const late=lateByIndex(i);if(late?.height)return late.height(x,z);
  if(i===DESERT_INDEX)return desertHeight(x,z);
  if(i===5||i===7)return .04;

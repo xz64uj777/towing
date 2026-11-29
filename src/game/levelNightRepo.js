@@ -125,15 +125,19 @@ function createRuntime(T,scene,host,s,ctx){
     state=next;
     bumpCooldown=Math.max(0,bumpCooldown-h);
     if(bumpCooldown===0)for(const p of props.concat(built.obstacles)){
-     const d=Math.hypot(s.pos.x-p.x,s.pos.z-p.z),dCar=s.loaded?Infinity:Math.hypot(s.pickPos.x-p.x,s.pickPos.z-p.z);
+     const d=Math.hypot(s.pos.x-p.x,s.pos.z-p.z),dCar=s.loaded?Math.hypot(s.pickPos.x-p.x,s.pickPos.z-p.z):Infinity;
      if(d<p.r+1.4+.08||dCar<p.r+1.0){
       state=nightBump(state);bumpCooldown=1.5;
       if(p.mesh){p.mesh.rotation.z=1.3;p.mesh.position.y=.25;}
       say('BUMP! '+(p.label?'You hit a '+p.label:'You knocked something over')+'. -'+NIGHT_BUMP_TIME+' seconds and noise.');break;
      }
     }
-    if(state.time<=0){state.time=0;fail('Time is up. The owner is awake and the car is gone.');}
-    else if(state.alert>=100){fail('The owner caught you. Mission lost - open MENU and restart the job.');}
+    if(state.alert>=100&&!state.failed){
+     state=nightAlertStep(state,0,0);
+     if(state.event){say(state.event);delete state.event;}
+    }
+    if(state.failed)fail(state.failed);
+    else if(state.time<=0){state.time=0;fail('Time is up. The owner is awake and the car is gone.');}
    }
    built.windowMat.emissiveIntensity=clamp((state.alert-35)/65,0,1)*2.2;
    porch.intensity=state.alert>70?80:0;
