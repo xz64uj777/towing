@@ -19,19 +19,20 @@ const job={
  name:'Trench Excavator',x:0,z:-77,pay:5200,kind:'heavy',truck:'rotator',weight:16,roll:TRENCH_START_ROLL,
  brief:'A tracked excavator tipped onto its side in a trench. Rig LINE A and B from the heavy rotator, roll the excavator upright, then winch it up the ramp and into the green zone. Go slowly so it does not roll back.'
 };
-const site={kind:'trench',start:{x:0,z:-30},goals:[{x:0,z:-47,r:4.2}],bounds:{minX:-14,maxX:14,minZ:-110,maxZ:34}};
+const site={height:(x,z)=>-trenchDepth(x,z),kind:'trench',start:{x:0,z:-30},goals:[{x:0,z:-47,r:4.2}],bounds:{minX:-14,maxX:14,minZ:-110,maxZ:34}};
 
 function buildSite(T,scene){
  const {box,make,mat,flat}=kit(T,scene);
  const obstacles=[];
- const soil=0x6a5a42,floor=0x3b3226;
- const ground=box('site ground south',[9.2,.5,110],[0,-.25,-3],soil);
- box('site ground north',[9.2,.5,50],[0,-.25,-117],soil);
- for(const side of [-1,1])box('site ground side',[120,.5,260],[side*(TRENCH_HALF_WIDTH+60),-.25,-60],0x58614a);
- box('trench floor',[9.2,.5,28],[0,-TRENCH_DEPTH-.25,-78],floor);
- for(const side of [-1,1])box('trench wall',[.12,TRENCH_DEPTH,28],[side*(TRENCH_HALF_WIDTH-.06),-TRENCH_DEPTH/2,-78],0x4a3d2e);
- box('trench end wall',[9.2,TRENCH_DEPTH,.12],[0,-TRENCH_DEPTH/2,-92],0x4a3d2e);
- const ramp=box('trench ramp',[9.2,.3,6.4],[0,-TRENCH_DEPTH/2-.1,-61],0x5a4a35);ramp.rotation.x=-Math.atan2(TRENCH_DEPTH,6.2);
+ const soil=0x6a5a42;
+ const geometry=new T.PlaneGeometry(36,156,144,156);
+ geometry.rotateX(-Math.PI/2);
+ geometry.translate(0,0,-40);
+ const positions=geometry.getAttribute('position');
+ for(let i=0;i<positions.count;i++)positions.setY(i,site.height(positions.getX(i),positions.getZ(i)));
+ geometry.computeVertexNormals();
+ const ground=make('trench terrain',geometry,mat(soil,1),0,0,0);
+ ground.castShadow=false;
  // Access road, spoil piles, shoring planks and a utility pipe.
  box('access road',[8,.04,60],[0,.01,-8],0x45494b);
  for(let z=20;z>-45;z-=8)flat('road centre dash',[.13,.02,3.2],[0,.04,z],0xe4dfc6);
@@ -86,8 +87,6 @@ function createRuntime(T,scene,host,s,ctx){
  return {
   update(s){
    hud.syncMenu();
-   // The trench is drawn, not simulated: sink the excavator by the trench depth where it sits.
-   s.pickup.position.y-=trenchDepth(s.pickPos.x,s.pickPos.z);
    const upright=isUpright(s.pickRoll),inTrench=trenchDepth(s.pickPos.x,s.pickPos.z)>.05;
    if(upright&&!announced){announced=true;ctx.notify('UPRIGHT! Now winch the excavator up the ramp to the green zone.');}
    if(!upright)announced=false;

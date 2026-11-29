@@ -4,7 +4,7 @@ import {nightNoiseRate,nightAlertStep,nightBump,NIGHT_WAKE_TIME,NIGHT_BUMP_TIME,
 import {FLOOD_STAGES,nextFloodStage,floodProgress,floodStage,floodedUnderpassLevel} from './levelFloodedUnderpass.js';
 import {roofOverlap,isWedged,deflateStep,wedgeStep,BRIDGE_WEDGE_Z,BRIDGE_SLACK,BRIDGE_PULL_START} from './levelLowBridge.js';
 import {trenchDepth,uprightFraction,isUpright,TRENCH_DEPTH,TRENCH_START_ROLL} from './levelTrenchExcavator.js';
-import {registerExtraLevels,extraLevelAt,extraSiteConfig,EXTRA_LEVELS} from './extraLevels.js';
+import {registerExtraLevels,extraLevelAt,extraSiteConfig,prepareExtraSite,EXTRA_LEVELS} from './extraLevels.js';
 
 test('night repo: quiet driving calms the owner, speeding near the house raises the alert',()=>{
  assert.ok(nightNoiseRate({speed:1,throttle:.2,hydraulic:false,distanceToHouse:10})<0);
@@ -59,11 +59,28 @@ test('trench: the excavator sinks inside the trench and comes level on the ramp'
  assert.ok(isUpright(.1));assert.ok(!isUpright(1.2));
 });
 test('registry appends the four levels after whatever jobs already exist',()=>{
- const jobs=[{name:'a'},{name:'b'},{name:'c'}];
+ const jobs=Array.from({length:13},(_,i)=>({name:'Dispatch '+(i+1)}));
  registerExtraLevels(jobs);registerExtraLevels(jobs);
- assert.equal(jobs.length,3+EXTRA_LEVELS.length,'registering twice must not duplicate');
- assert.deepEqual(jobs.slice(3).map(j=>j.name),['Night Repo Grab','Flooded Underpass','Low Bridge Box Truck','Trench Excavator']);
- assert.equal(extraLevelAt(2),null);assert.equal(extraLevelAt(3).job.name,'Night Repo Grab');
- assert.equal(extraSiteConfig(0),null);assert.equal(extraSiteConfig(6).kind,'trench');assert.equal(extraSiteConfig(7),null);
- assert.deepEqual(jobs.slice(3).map(j=>j.kind),['tow','flatbed','heavy','heavy']);
+ assert.equal(jobs.length,13+EXTRA_LEVELS.length,'registering twice must not duplicate');
+ assert.deepEqual(jobs.slice(13).map(j=>j.name),['Night Repo Grab','Flooded Underpass','Low Bridge Box Truck','Trench Excavator']);
+ assert.equal(extraLevelAt(12),null);assert.equal(extraLevelAt(13).job.name,'Night Repo Grab');
+ assert.equal(extraSiteConfig(0),null);assert.equal(extraSiteConfig(16).kind,'trench');assert.equal(extraSiteConfig(17),null);
+ assert.deepEqual(jobs.slice(13).map(j=>j.kind),['tow','flatbed','heavy','heavy']);
+});
+
+test('Flooded Underpass restores the active car for its dispatch only',()=>{
+ const flood=Array.from({length:32},(_,i)=>i).find(i=>extraLevelAt(i)===floodedUnderpassLevel);
+ assert.notEqual(flood,undefined);
+ prepareExtraSite(flood,{job:flood,floodDispatch:{job:flood,stage:1}});
+ assert.equal(floodStage().truck,'medium');
+ prepareExtraSite(flood,{job:flood+17,floodDispatch:{job:flood,stage:1}});
+ assert.equal(floodStage().truck,'flatbed');
+});
+
+test('excavator terrain has a physical floor and downhill gravity on the ramp',async()=>{
+ const {siteHeight,siteGravity}=await import('./dispatchSites.js');
+ const trench=Array.from({length:32},(_,i)=>i).find(i=>extraSiteConfig(i)?.kind==='trench');
+ assert.equal(siteHeight(trench,0,-77),-TRENCH_DEPTH);
+ assert.ok(siteGravity(trench,0,-62).z<0);
+ assert.equal(Math.abs(siteHeight(trench,0,-47)),0);
 });

@@ -72,7 +72,7 @@ function createRuntime(T,scene,host,s,ctx){
  scene.traverse(o=>{if(o.isDirectionalLight)o.intensity=1.5;if(o.isHemisphereLight)o.intensity=1.7;});
  const stage=floodProgress.stage,st=FLOOD_STAGES[stage];
  const bar=hud.bar('CARS CLEARED','#4aa86a');
- let advancing=false,timer=0;
+ let advancing=false;
  ctx.notify('CAR '+(stage+1)+' OF '+FLOOD_STAGES.length+' - '+st.truckName.toUpperCase()+'. '+st.text);
  return {
   update(s){
@@ -87,13 +87,11 @@ function createRuntime(T,scene,host,s,ctx){
    if(advancing)return true;
    advancing=true;
    const next=FLOOD_STAGES[nextFloodStage(stage)];
-   ctx.award(FLOOD_STAGE_PAY);
-   ctx.notify('CAR '+(stage+1)+' CLEARED +$'+FLOOD_STAGE_PAY+'. Heading back to the yard for the '+next.truckName+'...');
-   timer=setTimeout(()=>{floodProgress.stage=nextFloodStage(stage);ctx.switchTruck(next.truck);ctx.rebuild();},1800);
+   ctx.advanceFlood(nextFloodStage(stage),next.truck,FLOOD_STAGE_PAY);
    return true;
   },
   reset(){},
-  dispose(){clearTimeout(timer);hud.dispose();}
+  dispose(){hud.dispose();}
  };
 }
 export const floodedUnderpassLevel={job,site,buildSite,createRuntime};
