@@ -267,8 +267,10 @@ function makeVehicle(scene,{name,color,pos,scale=1,kind='pickup'}) {
     }
   }
   const blade=kind==='hercules'?box(body,'hydraulic ground spade',[3.42,.64,.32],[0,.85,-3.04],0x87755a):null;
-  // The tracked recovery boom points toward the front spade (-Z), not the rear tow hitch.
-  if(blade)boomPivot.rotation.y=Math.PI;
+  if(blade){
+   boomPivot.position.set(0,2.44,-1.65);
+   boomTilt.rotation.x=-.10;
+  }
   if(blade)for(const side of [-1,1]){
    const arm=box(boomTilt,'A-frame boom leg',[.28,.31,3.2],[side*.73,0,1.55],0x958567);
    arm.rotation.y=-side*.30;
@@ -487,7 +489,7 @@ export default function TowingGame(){
   pickup.rotation.y=.18;
   // Pickup starts low in the soft ditch with a little yaw.
   const cableMat=new THREE.LineBasicMaterial({color:0xf3bd43});const cableGeo=cableBuffer();const cable=new THREE.Line(cableGeo,cableMat);cable.frustumCulled=false;scene.add(cable);cable.visible=false;
-  const s={truck,pickup,zone,bladeDepth:0,bladeInput:0,auxDeployed:false,hoistLength:.55,hoistMotor:0,tankTrackReady:false,tankWinchEnd:1,tankTowReverse:false,sandSink:0,rearOverload:0,woodlandExtracted:false,woodlandBogged:false,frontAnchors,frontWinch:frontAnchors?makeFrontWinch():null,tandemHelper,helperState:tandemHelper?makeHelperState(V):null,tandemUsed:[false,false],tandemSelected:0,siteFailed:false,anchorPlacement:null,customHookPlacement:null,doubleAnchorSetup:false,levelFour,pos:V(site?.start.x??0,levelFour?terrainHeight(site?.start.x??0,ravineStartZ):0,ravineStartZ),vel:V(),yaw:0,steer:0,steerAngle:0,throttle:0,brake:0,hook:false,winch:false,winchOut:false,parkingBrake:false,boomDeployed:false,boomAngle:.36,boomSwing:0,boomExtension:0,boomControl:0,boomExtendControl:0,boomSwingControl:0,liftDeployed:false,liftHeight:0,liftExtension:0,liftControl:0,liftExtendControl:0,liftHydraulicX:0,liftHydraulicY:0,gridWidth:0,armsClosed:false,riggersDeployed:false,suspension:{pitch:0,roll:0,heave:0},support:null,padContacts:[],supportRatio:0,cableLength:14,tension:0,pickPos:V(firstJob.x,levelFour?terrainHeight(firstJob.x,firstJob.z):0,firstJob.z),pickVel:V(),pickYaw:-.18,pickYawVel:0,cameraYaw:0,cameraPitch:.24,presetYaw:0,presetPitch:0,zoom:truckCameraZoom(type),cameraMode:(site?.kind==='woodland'||site?.kind==='desert')?'chase':levelFour?'ravine':cameraMode,orbitFocus:'truck',drag:null,pointers:new Map(),lastHud:0,jobIndex:careerRef.current.job,jobDone:false,dropoffArrived:false,dropoffComplete:false,autoUnload:false,autoLoad:false,heavyRecovery:firstJob.kind==='heavy',loaded:false,strapsOn:false,bedTilt:false,bedSlide:0,bedProgress:0,bedSlideControl:0,bedTiltControl:0,recoveryDamage:0,bedContactLatch:false,rollbackLoadX:0,rollbackLoadYaw:0,rollbackLoadZ:0,rollbackBlocked:false,pickRoll:firstJob.roll??0,pickRollVel:0,secondary:{mesh:secondaryPickup,contactHull:secondaryPickup.userData.rollHull,active:!!firstJob.second,pos:V(firstJob.second?.x??-22,levelFour?terrainHeight(firstJob.second?.x??-22,firstJob.second?.z??-106):0,firstJob.second?.z??-106),vel:V(),yaw:firstJob.second?.yaw??-.1,yawVel:0,roll:firstJob.second?.roll??0,rollVel:0},recoveryCables,riggingAnchors,hookPoint:0,hookRedirect:0,winchSpeed,recoveryLines:[{connected:false,point:0,redirect:0,target:0,spool:20,motor:0,tension:0,doubled:false,strain:0,stalled:false,previousDistance:null},{connected:false,point:1,redirect:0,target:0,spool:20,motor:0,tension:0,doubled:false,strain:0,stalled:false,previousDistance:null}],type,tools};
+  const s={truck,pickup,zone,bladeDepth:0,bladeInput:0,auxDeployed:false,herculesBoomOpen:false,herculesBoomTravel:0,hoistLength:.55,hoistMotor:0,tankTrackReady:false,tankWinchEnd:1,tankTowReverse:false,sandSink:0,rearOverload:0,woodlandExtracted:false,woodlandBogged:false,frontAnchors,frontWinch:frontAnchors?makeFrontWinch():null,tandemHelper,helperState:tandemHelper?makeHelperState(V):null,tandemUsed:[false,false],tandemSelected:0,siteFailed:false,anchorPlacement:null,customHookPlacement:null,doubleAnchorSetup:false,levelFour,pos:V(site?.start.x??0,levelFour?terrainHeight(site?.start.x??0,ravineStartZ):0,ravineStartZ),vel:V(),yaw:0,steer:0,steerAngle:0,throttle:0,brake:0,hook:false,winch:false,winchOut:false,parkingBrake:false,boomDeployed:false,boomAngle:.36,boomSwing:0,boomExtension:0,boomControl:0,boomExtendControl:0,boomSwingControl:0,liftDeployed:false,liftHeight:0,liftExtension:0,liftControl:0,liftExtendControl:0,liftHydraulicX:0,liftHydraulicY:0,gridWidth:0,armsClosed:false,riggersDeployed:false,suspension:{pitch:0,roll:0,heave:0},support:null,padContacts:[],supportRatio:0,cableLength:14,tension:0,pickPos:V(firstJob.x,levelFour?terrainHeight(firstJob.x,firstJob.z):0,firstJob.z),pickVel:V(),pickYaw:-.18,pickYawVel:0,cameraYaw:0,cameraPitch:.24,presetYaw:0,presetPitch:0,zoom:truckCameraZoom(type),cameraMode:(site?.kind==='woodland'||site?.kind==='desert')?'chase':levelFour?'ravine':cameraMode,orbitFocus:'truck',drag:null,pointers:new Map(),lastHud:0,jobIndex:careerRef.current.job,jobDone:false,dropoffArrived:false,dropoffComplete:false,autoUnload:false,autoLoad:false,heavyRecovery:firstJob.kind==='heavy',loaded:false,strapsOn:false,bedTilt:false,bedSlide:0,bedProgress:0,bedSlideControl:0,bedTiltControl:0,recoveryDamage:0,bedContactLatch:false,rollbackLoadX:0,rollbackLoadYaw:0,rollbackLoadZ:0,rollbackBlocked:false,pickRoll:firstJob.roll??0,pickRollVel:0,secondary:{mesh:secondaryPickup,contactHull:secondaryPickup.userData.rollHull,active:!!firstJob.second,pos:V(firstJob.second?.x??-22,levelFour?terrainHeight(firstJob.second?.x??-22,firstJob.second?.z??-106):0,firstJob.second?.z??-106),vel:V(),yaw:firstJob.second?.yaw??-.1,yawVel:0,roll:firstJob.second?.roll??0,rollVel:0},recoveryCables,riggingAnchors,hookPoint:0,hookRedirect:0,winchSpeed,recoveryLines:[{connected:false,point:0,redirect:0,target:0,spool:20,motor:0,tension:0,doubled:false,strain:0,stalled:false,previousDistance:null},{connected:false,point:1,redirect:0,target:0,spool:20,motor:0,tension:0,doubled:false,strain:0,stalled:false,previousDistance:null}],type,tools};
   const updateTowBar=type.id==='hercules'&&pickup.userData.towMounts?
    trackedTowBar(THREE,scene,truck.userData.towMounts,pickup.userData.towMounts):null;
   const updateDust=type.id==='hercules'?trackedDust(THREE,scene):null;
@@ -529,9 +531,13 @@ export default function TowingGame(){
     s.steerAngle=creeping?0:steeringStep(s.steerAngle,s.steer,settingsRef.current.steering,speed,h,heavy);
     const steerAngle=s.steerAngle;s.truck.userData.body.rotation.y=0;
     const tracked=s.type.id==='hercules';
-    if(tracked&&!s.parkingBrake)s.auxDeployed=false;
+    if(tracked){
+     if(!s.parkingBrake){s.auxDeployed=false;s.herculesBoomOpen=false;}
+     const target=s.herculesBoomOpen?1:0;
+     s.herculesBoomTravel+=clamp(target-s.herculesBoomTravel,-h*.62,h*.62);
+    }
     if(tracked&&s.parkingBrake)s.bladeDepth=clamp(s.bladeDepth+s.bladeInput*h*.65,0,1);
-    const parked=s.bladeDepth>.02||s.parkingBrake||s.riggersDeployed||s.winch||s.winchOut||!liftTransportReady(s)||(s.type.id==='flatbed'&&!transportReady(s)&&!creeping);
+    const parked=(tracked&&s.herculesBoomTravel>.001)||s.bladeDepth>.02||s.parkingBrake||s.riggersDeployed||s.winch||s.winchOut||!liftTransportReady(s)||(s.type.id==='flatbed'&&!transportReady(s)&&!creeping);
     const offroad=s.type.id==='offroad';
     if(s.frontWinch){
       const bogged=woodlandBogged(s.woodlandBogged,truckSurface.bog??0,s.vel.length());
@@ -698,8 +704,8 @@ export default function TowingGame(){
     }
     if(equip.boomPivot){
       // Medium wrecker: fixed vertical plane. Heavy rotator: slewing turntable.
-      equip.boomPivot.rotation.y=tracked?Math.PI:s.type.id==='rotator'&&s.boomDeployed?s.boomSwing:0;
-      equip.boomTilt.rotation.x=s.boomDeployed?-(.12+s.boomAngle):-.10;
+      equip.boomPivot.rotation.y=s.type.id==='rotator'&&s.boomDeployed?s.boomSwing:0;
+      equip.boomTilt.rotation.x=tracked?-.10-1.98*s.herculesBoomTravel:s.boomDeployed?-(.12+s.boomAngle):-.10;
       equip.boomSleeve.position.z=2.49+s.boomExtension*.5;
       equip.boomSleeve.scale.z=1+s.boomExtension/1.62;
       equip.boomTip.position.z=3.25+s.boomExtension;
@@ -1085,9 +1091,11 @@ export default function TowingGame(){
    if(hoistLine){
     const tip=s.truck.userData.boomTip.getWorldPosition(V());
     const minY=Math.min(tip.y,supportGround(tip.x,tip.z)+.19);
-    if(s.parkingBrake&&!s.hook&&!s.loaded)s.hoistLength=clamp(s.hoistLength+s.hoistMotor*dt*.8,.28,3.4);
+    const hoistReady=s.herculesBoomTravel>.99;
+    if(hoistReady&&s.parkingBrake&&!s.hook&&!s.loaded)s.hoistLength=clamp(s.hoistLength+s.hoistMotor*dt*.8,.28,3.4);
     const end=V(tip.x,Math.max(minY,tip.y-s.hoistLength),tip.z);
     updateWinchLine(hoistLine,[tip,end],s.hoistLength,20,supportGround);
+    hoistLine.visible=hoistHook.visible=hoistReady;
     hoistHook.position.copy(end);
     auxiliaryLine.visible=s.auxDeployed&&!s.hook&&!s.loaded&&s.parkingBrake;
     if(auxiliaryLine.visible){
@@ -1386,7 +1394,7 @@ export default function TowingGame(){
   s.pointers.clear();s.drag=null;s.pinch=null;
   setPlacingAnchor(false);setNotice('');
   stopTruckInputs(s);setSteerVisual(0);setBoomStick({x:0,y:0});
-  const idx=careerRef.current.job%JOBS.length,config=siteConfig(idx),terrainHeight=config?(x,z)=>siteHeight(idx,x,z):idx===4?lakeHeight:levelFourHeight,start=config?.start.z??(s.levelFour?Math.min(-49,JOBS[idx].z+15):7);s.siteFailed=false;s.bladeDepth=0;s.bladeInput=0;s.auxDeployed=false;s.hoistLength=.55;s.hoistMotor=0;s.tankTrackReady=false;s.tankWinchEnd=1;s.tankTowReverse=false;s.sandSink=0;s.woodlandExtracted=false;s.woodlandBogged=false;if(s.frontWinch)s.frontWinch=makeFrontWinch();setShowFrontWinch(false);if(s.tandemHelper)s.helperState=makeHelperState(V);s.tandemUsed=[false,false];s.tandemSelected=0;setActiveRecoveryLine(0);const startX=config?.start.x??0;s.pos.set(startX,s.levelFour?terrainHeight(startX,start):0,start);s.vel.set(0,0,0);s.yaw=0;s.steerAngle=0;const job=JOBS[careerRef.current.job%JOBS.length];s.pickPos.set(job.x,s.levelFour?terrainHeight(job.x,job.z):0,job.z);s.pickYaw=-.18;s.pickYawVel=0;s.pickRoll=job.roll??0;s.pickRollVel=0;s.secondary.active=!!job.second;s.secondary.mesh.visible=!!job.second;s.secondary.pos.set(job.second?.x??-22,s.levelFour?terrainHeight(job.second?.x??-22,job.second?.z??-106):0,job.second?.z??-106);s.secondary.vel.set(0,0,0);s.secondary.roll=job.second?.roll??0;s.secondary.rollVel=0;s.secondary.yaw=job.second?.yaw??-.1;s.secondary.yawVel=0;for(const line of s.recoveryLines){line.connected=false;line.spool=20;line.motor=0;line.tension=0;line.target=0;line.point=0;line.redirect=0;line.secondRedirect=0;line.customPoint=null;line.doubled=false;line.strain=0;line.stalled=false;line.previousDistance=null;}for(const anchor of s.riggingAnchors){if(anchor.marker){anchor.pos=null;anchor.marker.visible=false;}}s.hookPoint=0;s.hookRedirect=0;for(const rope of s.recoveryCables)rope.visible=false;s.jobIndex=careerRef.current.job;s.jobDone=false;s.dropoffArrived=false;s.dropoffComplete=false;s.autoUnload=false;s.autoLoad=false;s.heavyRecovery=job.kind==='heavy';s.loaded=false;s.prevHitch=null;s.strapsOn=false;s.bedTilt=false;s.bedSlide=0;s.bedProgress=0;s.bedSlideControl=0;s.bedTiltControl=0;s.recoveryDamage=0;s.bedContactLatch=false;s.rollbackLoadX=0;s.rollbackLoadYaw=0;s.rollbackLoadZ=0;s.rollbackBlocked=false;s.zone.position.set(config?.goals[0].x??(job.kind==='tow'||job.kind==='flatbed'?0:2),config?.kind==='woodland'?terrainHeight(config.goals[0].x,config.goals[0].z)+.045:.12,config?.goals[0].z??(job.kind==='tow'||job.kind==='flatbed'?23:job.z));s.pickVel.set(0,0,0);s.hook=false;s.winch=false;s.winchOut=false;s.parkingBrake=false;s.boomDeployed=false;s.boomAngle=.36;s.boomSwing=0;s.boomExtension=0;s.boomControl=0;s.boomExtendControl=0;s.boomSwingControl=0;s.liftDeployed=false;s.liftHeight=0;s.liftExtension=0;s.liftControl=0;s.liftExtendControl=0;s.liftHydraulicX=0;s.liftHydraulicY=0;s.gridWidth=0;s.armsClosed=false;s.riggersDeployed=false;s.support=null;s.padContacts=[];s.supportRatio=0;s.suspension={pitch:0,roll:0,heave:0};s.cableLength=14;s.previousCableDistance=null;s.cableStrain=0;s.cableStalled=false;s.autosaveBaseline=captureRecoverySave(careerRef.current,s);s.autosaveActive=0;
+  const idx=careerRef.current.job%JOBS.length,config=siteConfig(idx),terrainHeight=config?(x,z)=>siteHeight(idx,x,z):idx===4?lakeHeight:levelFourHeight,start=config?.start.z??(s.levelFour?Math.min(-49,JOBS[idx].z+15):7);s.siteFailed=false;s.bladeDepth=0;s.bladeInput=0;s.auxDeployed=false;s.herculesBoomOpen=false;s.herculesBoomTravel=0;s.hoistLength=.55;s.hoistMotor=0;s.tankTrackReady=false;s.tankWinchEnd=1;s.tankTowReverse=false;s.sandSink=0;s.woodlandExtracted=false;s.woodlandBogged=false;if(s.frontWinch)s.frontWinch=makeFrontWinch();setShowFrontWinch(false);if(s.tandemHelper)s.helperState=makeHelperState(V);s.tandemUsed=[false,false];s.tandemSelected=0;setActiveRecoveryLine(0);const startX=config?.start.x??0;s.pos.set(startX,s.levelFour?terrainHeight(startX,start):0,start);s.vel.set(0,0,0);s.yaw=0;s.steerAngle=0;const job=JOBS[careerRef.current.job%JOBS.length];s.pickPos.set(job.x,s.levelFour?terrainHeight(job.x,job.z):0,job.z);s.pickYaw=-.18;s.pickYawVel=0;s.pickRoll=job.roll??0;s.pickRollVel=0;s.secondary.active=!!job.second;s.secondary.mesh.visible=!!job.second;s.secondary.pos.set(job.second?.x??-22,s.levelFour?terrainHeight(job.second?.x??-22,job.second?.z??-106):0,job.second?.z??-106);s.secondary.vel.set(0,0,0);s.secondary.roll=job.second?.roll??0;s.secondary.rollVel=0;s.secondary.yaw=job.second?.yaw??-.1;s.secondary.yawVel=0;for(const line of s.recoveryLines){line.connected=false;line.spool=20;line.motor=0;line.tension=0;line.target=0;line.point=0;line.redirect=0;line.secondRedirect=0;line.customPoint=null;line.doubled=false;line.strain=0;line.stalled=false;line.previousDistance=null;}for(const anchor of s.riggingAnchors){if(anchor.marker){anchor.pos=null;anchor.marker.visible=false;}}s.hookPoint=0;s.hookRedirect=0;for(const rope of s.recoveryCables)rope.visible=false;s.jobIndex=careerRef.current.job;s.jobDone=false;s.dropoffArrived=false;s.dropoffComplete=false;s.autoUnload=false;s.autoLoad=false;s.heavyRecovery=job.kind==='heavy';s.loaded=false;s.prevHitch=null;s.strapsOn=false;s.bedTilt=false;s.bedSlide=0;s.bedProgress=0;s.bedSlideControl=0;s.bedTiltControl=0;s.recoveryDamage=0;s.bedContactLatch=false;s.rollbackLoadX=0;s.rollbackLoadYaw=0;s.rollbackLoadZ=0;s.rollbackBlocked=false;s.zone.position.set(config?.goals[0].x??(job.kind==='tow'||job.kind==='flatbed'?0:2),config?.kind==='woodland'?terrainHeight(config.goals[0].x,config.goals[0].z)+.045:.12,config?.goals[0].z??(job.kind==='tow'||job.kind==='flatbed'?23:job.z));s.pickVel.set(0,0,0);s.hook=false;s.winch=false;s.winchOut=false;s.parkingBrake=false;s.boomDeployed=false;s.boomAngle=.36;s.boomSwing=0;s.boomExtension=0;s.boomControl=0;s.boomExtendControl=0;s.boomSwingControl=0;s.liftDeployed=false;s.liftHeight=0;s.liftExtension=0;s.liftControl=0;s.liftExtendControl=0;s.liftHydraulicX=0;s.liftHydraulicY=0;s.gridWidth=0;s.armsClosed=false;s.riggersDeployed=false;s.support=null;s.padContacts=[];s.supportRatio=0;s.suspension={pitch:0,roll:0,heave:0};s.cableLength=14;s.previousCableDistance=null;s.cableStrain=0;s.cableStalled=false;s.autosaveBaseline=captureRecoverySave(careerRef.current,s);s.autosaveActive=0;
  };
  const saveInProgress=()=>{
   const game=sim.current;
@@ -1481,6 +1489,15 @@ export default function TowingGame(){
   s.tankWinchEnd=tankFacingSide(s);
   s.auxDeployed=true;
   setNotice('Auxiliary line deployed. Connect the main recovery winch to start pulling.');
+ };
+ const toggleHerculesBoom=()=>{
+  const s=sim.current;
+  if(!s?.parkingBrake||s.hook||s.loaded||s.vel.length()>.25){
+   setNotice('Stop and park with the recovery equipment disconnected to move the A-frame.');return;
+  }
+  s.herculesBoomOpen=!s.herculesBoomOpen;
+  s.hoistMotor=0;s.lastHud=0;
+  if(!s.herculesBoomOpen)s.hoistLength=.55;
  };
  const hoistPress=value=>()=>{const s=sim.current;if(s)s.hoistMotor=value;};
  const bladePress=value=>()=>{
@@ -1658,7 +1675,7 @@ export default function TowingGame(){
  </>;
  return <main className={'game-shell'+(menuOpen?' menu-active':'')+(cameraPanelOpen?' camera-active':'')}><div className={'scene'+(placingAnchor?' anchor-placement-scene':'')} ref={mount}/>
    {placingAnchor&&<div className="anchor-placement-hint" role="status"><b>{s?.customHookPlacement!==null?'SELECT CUSTOM HOOK':'PLACE GROUND ANCHOR'}</b><span>{s?.customHookPlacement!==null?'Tap a frame edge or bumper on the recovery vehicle.':'Tap a tree trunk or a clear spot to rig a temporary anchor.'}</span><button type="button" onClick={s?.customHookPlacement!==null?cancelCustomHook:cancelAnchorPlacement}>CANCEL PLACEMENT</button></div>}
-  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD .97 • HERCULES WINCHES</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
+  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD .98 • A-FRAME TRAVEL</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
   <div className={'game-minimap '+(mapOpen?'map-expanded':'map-collapsed')} style={{position:'absolute',left:12,bottom:195,zIndex:9,width:mapOpen?146:106,height:mapOpen?166:36,pointerEvents:'auto',border:'2px solid #f3c851',borderRadius:12,background:'rgba(9,20,30,.88)',color:'#fff',boxShadow:'0 3px 14px #0008',padding:6,boxSizing:'border-box'}}>
    <button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(v=>!v)} style={{fontSize:11,fontWeight:800,width:'100%',background:'transparent',border:0,color:'white'}}>{mapOpen?'MAP −':'MAP +'}</button>
    {mapOpen&&<svg viewBox="0 0 140 140" width="132" height="132" aria-label="Map of recovery vehicles and destination">
@@ -1798,7 +1815,8 @@ export default function TowingGame(){
    </div>
    <div className="lift-status">BLADE {Math.round(s.bladeDepth*100)}% · SINK {Math.round(s.sandSink*100)} cm</div>
    {!s.loaded&&!s.hook&&<button className="action" onClick={deployAuxiliary}>{s.auxDeployed?'AUX LINE DEPLOYED':'AUX DEPLOY LINE'}</button>}
-   {!s.loaded&&!s.hook&&<div className="equipment-row">
+   {!s.loaded&&!s.hook&&<button className="action" onClick={toggleHerculesBoom}>{s.herculesBoomOpen?'STOW A-FRAME':'DEPLOY A-FRAME'}</button>}
+   {!s.loaded&&!s.hook&&s.herculesBoomOpen&&<div className="equipment-row">
     <Hold label="HOIST UP" disabled={!s.parkingBrake} onDown={hoistPress(-1)} onUp={hoistPress(0)}/>
     <Hold label="HOIST DOWN" disabled={!s.parkingBrake} onDown={hoistPress(1)} onUp={hoistPress(0)}/>
    </div>}
