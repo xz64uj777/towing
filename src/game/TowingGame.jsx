@@ -576,8 +576,17 @@ export default function TowingGame(){
     s.vel.multiplyScalar(Math.pow(.985,h*60)*Math.exp(-Math.max(0,truckSurface.drag-.36)*.50*h));
     const wheelbase=heavy?3.1:s.type.id==='flatbed'?5.20:offroad?4.3:2.9;
     const yawRate=parked?0:tracked?trackMotion(s.throttle,s.steer,speed,traction).yaw:clamp((s.vel.dot(forward)/wheelbase)*Math.tan(steerAngle)*truckSurface.traction,heavy?-.95:-1.55,heavy?.95:1.55);s.yaw+=yawRate*h;
-    // Keep the velocity aligned with the turning chassis instead of dragging sideways.
-    if(heavy&&!parked)s.vel.applyAxisAngle(V(0,1,0),-yawRate*h);
+    // Rotate about the rear axle (or rear bogie center), not the body origin.
+    // Keep existing surface-dependent slip; the pivot offset is kinematic.
+    if(!tracked&&!parked&&Math.abs(yawRate)>1e-8){
+      const rearWheels=s.truck.userData.wheels.filter(w=>w.position.z>0);
+      const rearOffset=rearWheels.length?rearWheels.reduce((sum,w)=>sum+w.position.z,0)/rearWheels.length:wheelbase*.5;
+      const turn=yawRate*h;
+      const grip=clamp(truckSurface.lateralGrip,0,1);
+      s.vel.applyAxisAngle(V(0,1,0),-turn*grip);
+      s.pos.x+=rearOffset*(Math.sin(s.yaw)-forward.x)*grip;
+      s.pos.z+=rearOffset*(-Math.cos(s.yaw)-forward.z)*grip;
+    }
     if(hasFrontCable(s)){
       const anchor=s.frontAnchors[s.frontWinch.anchor];
       const step=frontWinchStep(s.frontWinch,frontWinchHead(s),anchor.pos,parked,h,1.4*settingsRef.current.winch);
@@ -1714,7 +1723,7 @@ export default function TowingGame(){
  </>;
  return <main className={'game-shell'+(menuOpen?' menu-active':'')+(cameraPanelOpen?' camera-active':'')}><div className={'scene'+(placingAnchor?' anchor-placement-scene':'')} ref={mount}/>
    {placingAnchor&&<div className="anchor-placement-hint" role="status"><b>{s?.customHookPlacement!==null?'SELECT CUSTOM HOOK':'PLACE GROUND ANCHOR'}</b><span>{s?.customHookPlacement!==null?'Tap a frame edge or bumper on the recovery vehicle.':'Tap a tree trunk or a clear spot to rig a temporary anchor.'}</span><button type="button" onClick={s?.customHookPlacement!==null?cancelCustomHook:cancelAnchorPlacement}>CANCEL PLACEMENT</button></div>}
-  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.02 • JACKKNIFE OBJECTIVE</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
+  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.03 • REAR AXLE STEERING</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
   <div className={'game-minimap '+(mapOpen?'map-expanded':'map-collapsed')} style={{position:'absolute',left:12,bottom:195,zIndex:9,width:mapOpen?146:106,height:mapOpen?166:36,pointerEvents:'auto',border:'2px solid #f3c851',borderRadius:12,background:'rgba(9,20,30,.88)',color:'#fff',boxShadow:'0 3px 14px #0008',padding:6,boxSizing:'border-box'}}>
    <button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(v=>!v)} style={{fontSize:11,fontWeight:800,width:'100%',background:'transparent',border:0,color:'white'}}>{mapOpen?'MAP −':'MAP +'}</button>
    {mapOpen&&<svg viewBox="0 0 140 140" width="132" height="132" aria-label="Map of recovery vehicles and destination">
