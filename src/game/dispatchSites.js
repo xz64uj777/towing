@@ -1,4 +1,5 @@
 import {DESERT_INDEX,DESERT_SITE,desertHeight,desertSurface} from './trackedRecovery.js';
+import {lateByIndex,boundLate} from './lateDispatches.js';
 import {surfaceMap,waterNormalMap} from './visualQuality.js';
 import {extraSiteConfig,createExtraSite} from './extraLevels.js';
 // Distinct recovery locations. Shared coordinates drive rendering and objectives.
@@ -8,7 +9,7 @@ const WOODLAND_SITE={
  kind:'woodland',start:{x:8,z:-72},target:{x:21,z:-104},goals:[{x:8,z:-67,r:4.2}],
  bounds:{minX:-16,maxX:36,minZ:-121,maxZ:-62}
 };
-export const siteConfig=i=>i===5?{
+const siteConfigCore=i=>i===5?{
  kind:'terminal',start:{x:0,z:-73},goals:[{x:8,z:-88,r:4.1}],bounds:{minX:-21,maxX:21,minZ:-114,maxZ:-62}
 }:i===6?{
  kind:'bridge',start:{x:0,z:-78},goals:[{x:0,z:-85,r:3.0},{x:0,z:-75,r:3.0}],bounds:{minX:-4.85,maxX:4.85,minZ:-124,maxZ:-54}
@@ -46,7 +47,9 @@ export function bridgeGround(x,z){
  const channel=smooth(0,8,Math.min(z+116,-91-z));
  return -.12-6.2*channel+.10*Math.sin(x*.12)*channel;
 }
+export const siteConfig=i=>lateByIndex(i)?.site??siteConfigCore(i);
 export function siteHeight(i,x,z){
+ const late=lateByIndex(i);if(late?.height)return late.height(x,z);
  if(i===DESERT_INDEX)return desertHeight(x,z);
  if(i===5||i===7)return .04;
  if(i===6)return Math.abs(x)<=6.6&&z>=-128&&z<=-52?.04:bridgeGround(x,z);
@@ -61,6 +64,7 @@ export function siteGravity(i,x,z,strength=1){
  const s=siteSlope(i,x,z),d=1+s.x*s.x+s.z*s.z;return {x:-9.81*strength*s.x/d,z:-9.81*strength*s.z/d};
 }
 export function siteSurface(i,x,z){
+ const late=lateByIndex(i);if(late?.surface)return late.surface(x,z);
  if(i===DESERT_INDEX)return desertSurface(x,z);
  if(i===5){
   const paved=x>=-22&&x<=22&&z>=-116&&z<=-60;
@@ -87,8 +91,9 @@ export function constrainSiteTruck(i,pos,vel){
 export function siteGoalReached(goal,pos,roll){
  return Math.abs(roll)<.28&&Math.hypot(pos.x-goal.x,pos.z-goal.z)<goal.r;
 }
-export function siteRecoveryReady(i,primary,secondary,failed=false){
+export function siteRecoveryReady(i,primary,secondary,failed=false,extra){
  const config=siteConfig(i);if(!config||failed)return false;
+ const late=lateByIndex(i);if(late?.recoveryReady)return late.recoveryReady(primary,secondary,extra??boundLate());
  return siteGoalReached(config.goals[0],primary.pos,primary.roll)&&
  (i!==6||!!secondary?.active&&siteGoalReached(config.goals[1],secondary.pos,secondary.roll));
 }
@@ -102,6 +107,7 @@ export function createDispatchSite(T,scene,i){
  const box=(n,d,p,m)=>make(n,new T.BoxGeometry(...d),m,...p);
  const paint=(n,d,p,m)=>{const o=box(n,d,p,m);o.castShadow=false;return o;};
  const obstacles=[];
+ if(lateByIndex(i)?.create)return lateByIndex(i).create(T,scene);
  if(i===DESERT_INDEX){
   const terrain=new T.PlaneGeometry(110,170,88,136);
   terrain.rotateX(-Math.PI/2);terrain.translate(0,0,-105);

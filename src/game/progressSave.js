@@ -20,7 +20,7 @@ export function captureRecoverySave(career,s){
  secondary:{pos:vec(s.secondary.pos),yaw:s.secondary.yaw,roll:s.secondary.roll,active:s.secondary.active},
  equipment:Object.fromEntries(['parkingBrake','riggersDeployed','boomDeployed','boomAngle','boomSwing','boomExtension',
  'liftDeployed','liftHeight','liftExtension','gridWidth','armsClosed','loaded','strapsOn','bedTilt','bedSlide','bedProgress','hook',
- 'hookPoint','hookRedirect','cableLength','woodlandExtracted','tankTrackReady','tankWinchEnd','tankTowReverse','bladeDepth','sandSink','rollbackLoadX','rollbackLoadYaw','rollbackLoadZ','recoveryDamage','siteFailed','autoLoad','autoUnload','dropoffArrived','dropoffComplete','winchSpeed']
+ 'hookPoint','hookRedirect','cableLength','woodlandExtracted','tankTrackReady','tankWinchEnd','tankTowReverse','bladeDepth','sandSink','rollbackLoadX','rollbackLoadYaw','rollbackLoadZ','recoveryDamage','siteFailed','autoLoad','autoUnload','dropoffArrived','dropoffComplete','winchSpeed','late']
  .map(k=>[k,s[k]])),
  anchors:s.riggingAnchors.slice(3,5).map(a=>vec(a.pos)),
  anchorSetup:s.riggingAnchors.slice(3,5).map(a=>({capacity:a.capacity,tree:!!a.tree,ballast:!!a.ballast})),
