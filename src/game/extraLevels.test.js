@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {nightNoiseRate,nightAlertStep,nightBump,NIGHT_WAKE_TIME,NIGHT_BUMP_TIME,NIGHT_BUMP_ALERT,NIGHT_QUIET_SPEED,NIGHT_TIME_LIMIT} from './levelNightRepo.js';
+import {FLOOD_STAGES,nextFloodStage,floodProgress,floodStage,floodedUnderpassLevel} from './levelFloodedUnderpass.js';
+import {roofOverlap,isWedged,deflateStep,wedgeStep,BRIDGE_WEDGE_Z,BRIDGE_SLACK,BRIDGE_PULL_START} from './levelLowBridge.js';
+import {trenchDepth,uprightFraction,isUpright,TRENCH_DEPTH,TRENCH_START_ROLL} from './levelTrenchExcavator.js';
+import {registerExtraLevels,extraLevelAt,extraSiteConfig,EXTRA_LEVELS} from './extraLevels.js';
+
+test('night repo: quiet driving calms the owner, speeding near the house raises the alert',()=>{
+ assert.ok(nightNoiseRate({speed:1,throttle:.2,hydraulic:false,distanceToHouse:10})<0);
+ assert.ok(nightNoiseRate({speed:NIGHT_QUIET_SPEED+3,throttle:.2,hydraulic:false,distanceToHouse:10})>0);
+ assert.ok(nightNoiseRate({speed:9,throttle:1,hydraulic:true,distanceToHouse:60})<0,'far from the house is always quiet');
+ assert.ok(nightNoiseRate({speed:0,throttle:0,hydraulic:true,distanceToHouse:10})>0,'hydraulics near the house are noisy');
+});
+test('night repo: first wake-up costs time, second loses the job',()=>{
+ let state={time:NIGHT_TIME_LIMIT,alert:99,strikes:0,failed:false};
+ state=nightAlertStep(state,10,.5);
+ assert.equal(state.strikes,1);assert.equal(state.failed,false);
+ assert.equal(state.time,NIGHT_TIME_LIMIT-NIGHT_WAKE_TIME);assert.ok(state.alert<100);
+ state=nightAlertStep({...state,alert:99},10,.5);
+ assert.equal(state.strikes,2);assert.ok(state.failed);
+});
+test('night repo: bumping costs time and adds noise',()=>{
+ const state=nightBump({time:100,alert:10,strikes:0,failed:false});
+ assert.equal(state.time,100-NIGHT_BUMP_TIME);assert.equal(state.alert,10+NIGHT_BUMP_ALERT);
+});
+test('flooded underpass: three cars, rollback / wrecker / rollback, then done',()=>{
+ assert.deepEqual(FLOOD_STAGES.map(s=>s.truck),['flatbed','medium','flatbed']);
+ assert.deepEqual(FLOOD_STAGES.map(s=>s.kind),['flatbed','recovery','flatbed']);
+ assert.equal(nextFloodStage(0),1);assert.equal(nextFloodStage(1),2);assert.equal(nextFloodStage(2),null);
+ floodProgress.stage=1;
+ assert.equal(floodedUnderpassLevel.job.kind,'recovery');assert.equal(floodedUnderpassLevel.job.truck,'medium');
+ assert.equal(floodedUnderpassLevel.site.goals[0].z,-28);
+ floodProgress.stage=0;
+ assert.equal(floodedUnderpassLevel.job.kind,'flatbed');assert.equal(floodStage().truck,'flatbed');
+ assert.equal(floodedUnderpassLevel.site.goals[0].z,23);
+});
+test('low bridge: all four tires are needed to clear the roof',()=>{
+ assert.ok(isWedged([0,0,0,0]));
+ assert.ok(isWedged([1,1,1,0]),'three flat tires is not enough');
+ assert.ok(!isWedged([1,1,1,1]));
+ let tires=[0,0,0,0];for(let i=0;i<400;i++)tires=deflateStep(tires,[true,true,true,true],.01);
+ assert.ok(!isWedged(tires));assert.equal(roofOverlap(tires),0);
+ assert.deepEqual(deflateStep([0,0,0,0],[false,true,false,false],1).map(v=>+v.toFixed(2)),[0,.38,0,0]);
+});
+test('low bridge: wedged truck is held in place and only scrapes under a hard pull',()=>{
+ const held=wedgeStep({z:BRIDGE_WEDGE_Z+3,pull:0,wedged:true,dt:1});
+ assert.equal(held.z,BRIDGE_WEDGE_Z+BRIDGE_SLACK);assert.equal(held.damage,0);
+ assert.ok(wedgeStep({z:BRIDGE_WEDGE_Z,pull:BRIDGE_PULL_START+30000,wedged:true,dt:1}).damage>0);
+ assert.equal(wedgeStep({z:BRIDGE_WEDGE_Z,pull:BRIDGE_PULL_START-1,wedged:true,dt:1}).damage,0);
+ const free=wedgeStep({z:BRIDGE_WEDGE_Z+20,pull:60000,wedged:false,dt:1});
+ assert.equal(free.z,BRIDGE_WEDGE_Z+20);assert.equal(free.damage,0);
+});
+test('trench: the excavator sinks inside the trench and comes level on the ramp',()=>{
+ assert.equal(trenchDepth(0,-78),TRENCH_DEPTH);
+ assert.equal(trenchDepth(0,-40),0);assert.equal(trenchDepth(9,-78),0);
+ const ramp=trenchDepth(0,-61);assert.ok(ramp>0&&ramp<TRENCH_DEPTH);
+ assert.equal(uprightFraction(TRENCH_START_ROLL),0);assert.equal(uprightFraction(0),1);
+ assert.ok(isUpright(.1));assert.ok(!isUpright(1.2));
+});
+test('registry appends the four levels after whatever jobs already exist',()=>{
+ const jobs=[{name:'a'},{name:'b'},{name:'c'}];
+ registerExtraLevels(jobs);registerExtraLevels(jobs);
+ assert.equal(jobs.length,3+EXTRA_LEVELS.length,'registering twice must not duplicate');
+ assert.deepEqual(jobs.slice(3).map(j=>j.name),['Night Repo Grab','Flooded Underpass','Low Bridge Box Truck','Trench Excavator']);
+ assert.equal(extraLevelAt(2),null);assert.equal(extraLevelAt(3).job.name,'Night Repo Grab');
+ assert.equal(extraSiteConfig(0),null);assert.equal(extraSiteConfig(6).kind,'trench');assert.equal(extraSiteConfig(7),null);
+ assert.deepEqual(jobs.slice(3).map(j=>j.kind),['tow','flatbed','heavy','heavy']);
+});
