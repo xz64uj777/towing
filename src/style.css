@@ -646,3 +646,18 @@
  .offroad-equipment>.brake-button{min-height:30px}
  .offroad-equipment .wheel-lift-actions .equipment-row>button{min-height:34px;font-size:10px}
 }
+
+/* Mobile long-press selection guard: keep Android selection handles out of gameplay.
+   Do not disable scrolling or native form controls. */
+.game-shell,.game-shell *{
+ -webkit-user-select:none;
+ user-select:none;
+ -webkit-touch-callout:none;
+}
+.game-shell :is(input,textarea,[contenteditable]:not([contenteditable="false"])),
+.game-shell :is(input,textarea,[contenteditable]:not([contenteditable="false"])) *{
+ -webkit-user-select:text;
+ user-select:text;
+ -webkit-touch-callout:default;
+}
+.game-shell button.control{touch-action:none}
