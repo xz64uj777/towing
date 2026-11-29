@@ -1,5 +1,5 @@
 import {DESERT_INDEX,DESERT_SITE,desertHeight,desertSurface} from './trackedRecovery.js';
-import {lateByIndex} from './lateDispatches.js';
+import {lateByIndex,boundLate} from './lateDispatches.js';
 import {surfaceMap,waterNormalMap} from './visualQuality.js';
 // Distinct recovery locations. Shared coordinates drive rendering and objectives.
 export const SITE_REVISION=1;
@@ -8,13 +8,14 @@ const WOODLAND_SITE={
  kind:'woodland',start:{x:8,z:-72},target:{x:21,z:-104},goals:[{x:8,z:-67,r:4.2}],
  bounds:{minX:-16,maxX:36,minZ:-121,maxZ:-62}
 };
-export const siteConfig=i=>lateByIndex(i)?.site??(i===5?{
+const siteConfigCore=i=>i===5?{
  kind:'terminal',start:{x:0,z:-73},goals:[{x:8,z:-88,r:4.1}],bounds:{minX:-21,maxX:21,minZ:-114,maxZ:-62}
 }:i===6?{
  kind:'bridge',start:{x:0,z:-78},goals:[{x:0,z:-85,r:3.0},{x:0,z:-75,r:3.0}],bounds:{minX:-4.85,maxX:4.85,minZ:-124,maxZ:-54}
 }:i===7?{
  kind:'quarry',start:{x:7,z:-83},goals:[{x:7,z:-93,r:4.2}],bounds:{minX:-22,maxX:22,minZ:-120,maxZ:-59}
-}:i===WOODLAND_SITE_INDEX?WOODLAND_SITE:i===DESERT_INDEX?DESERT_SITE:null);
+}:i===WOODLAND_SITE_INDEX?WOODLAND_SITE:i===DESERT_INDEX?DESERT_SITE:null;
+export const siteConfig=i=>lateByIndex(i)?.site??siteConfigCore(i);
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 export const woodlandTrailCenter=z=>8+5*Math.sin((z+69)/8);
 function woodlandGround(x,z){
@@ -91,20 +92,20 @@ export function siteGoalReached(goal,pos,roll){
 }
 export function siteRecoveryReady(i,primary,secondary,failed=false,extra){
  const config=siteConfig(i);if(!config||failed)return false;
- const late=lateByIndex(i);if(late?.recoveryReady)return late.recoveryReady(primary,secondary,extra);
+ const late=lateByIndex(i);if(late?.recoveryReady)return late.recoveryReady(primary,secondary,extra??boundLate());
  return siteGoalReached(config.goals[0],primary.pos,primary.roll)&&
  (i!==6||!!secondary?.active&&siteGoalReached(config.goals[1],secondary.pos,secondary.roll));
 }
 export const checkpointSiteCompatible=(snapshot,count=7)=>snapshot.jobIndex%count<4||snapshot.siteRevision===SITE_REVISION;
 // Purpose-built meshes, not the old roadside/ravine scene.
 export function createDispatchSite(T,scene,i){
- const late=lateByIndex(i);if(late?.create)return late.create(T,scene);
  const config=siteConfig(i),mat=(color,roughness=.85,metalness=.05)=>new T.MeshStandardMaterial({color,roughness,metalness});
  const concrete=mat(0x92938b),asphalt=mat(0x454b50),steel=mat(0x66737e,.53,.55),yellow=mat(0xe5b84a),white=mat(0xdeddd1),dark=mat(0x303b40),waterMat=mat(0x276e83,.24,.2);
  const make=(name,geo,m,x,y,z)=>{const o=new T.Mesh(geo,m);o.name=name;o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;};
  const box=(n,d,p,m)=>make(n,new T.BoxGeometry(...d),m,...p);
  const paint=(n,d,p,m)=>{const o=box(n,d,p,m);o.castShadow=false;return o;};
  const obstacles=[];
+ if(lateByIndex(i)?.create)return lateByIndex(i).create(T,scene);
  if(i===DESERT_INDEX){
   const terrain=new T.PlaneGeometry(110,170,88,136);
   terrain.rotateX(-Math.PI/2);terrain.translate(0,0,-105);
