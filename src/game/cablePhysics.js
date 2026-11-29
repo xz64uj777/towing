@@ -40,8 +40,7 @@ export function cableReelStep(spool,motor,baseSpeed,seconds,tension,limit,min=3,
 }
 
 // The parked drum holds its spool length with no motor command.
-export function standardWinchStep({distance,spool,pathSpeed,hold,motor,speed,seconds,min}){
- const limit=32000;
+export function standardWinchStep({distance,spool,pathSpeed,hold,motor,speed,seconds,min,limit=32000}){
  if(!hold)return {spool:Math.max(spool,distance),tension:0,strain:0,stalled:false};
  const prior=cableLoad(distance,spool,pathSpeed,limit);
  const nextSpool=cableReelStep(spool,motor,speed,seconds,prior.tension,limit,min);
