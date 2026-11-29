@@ -348,19 +348,22 @@ export default function TowingGame(){
      const lateChanged=next.equipment.late?.coupled!==baseline.equipment.late?.coupled||
       next.equipment.late?.lifted!==baseline.equipment.late?.lifted||
       next.equipment.late?.lines?.some((used,i)=>used!==baseline.equipment.late?.lines?.[i]);
-     const changed=lateChanged||moved(next.truck.pos,baseline.truck.pos)||moved(next.vehicle.pos,baseline.vehicle.pos)||['hook','loaded','strapsOn','riggersDeployed','dropoffArrived','dropoffComplete','woodlandExtracted','tankTrackReady'].some(k=>next.equipment[k]!==baseline.equipment[k])||Math.abs(next.equipment.cableLength-baseline.equipment.cableLength)>=1||next.lines.some((l,i)=>l.connected!==baseline.lines[i].connected||Math.abs(l.spool-baseline.lines[i].spool)>=1)||next.frontWinch?.anchor!==baseline.frontWinch?.anchor||Math.abs((next.frontWinch?.spool??0)-(baseline.frontWinch?.spool??0))>=1||JSON.stringify(next.anchors)!==JSON.stringify(baseline.anchors);
+     const poseChanged=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.z-b.pos.z)>=1||Math.abs(Math.atan2(Math.sin(a.yaw-b.yaw),Math.cos(a.yaw-b.yaw)))>=.15||Math.abs((a.roll??0)-(b.roll??0))>=.15;
+     const changed=lateChanged||poseChanged(next.vehicle,baseline.vehicle)||(next.secondary.active&&poseChanged(next.secondary,baseline.secondary))||moved(next.truck.pos,baseline.truck.pos)||moved(next.vehicle.pos,baseline.vehicle.pos)||['hook','loaded','strapsOn','riggersDeployed','dropoffArrived','dropoffComplete','woodlandExtracted','tankTrackReady'].some(k=>next.equipment[k]!==baseline.equipment[k])||Math.abs(next.equipment.cableLength-baseline.equipment.cableLength)>=1||next.lines.some((l,i)=>l.connected!==baseline.lines[i].connected||Math.abs(l.spool-baseline.lines[i].spool)>=1)||next.frontWinch?.anchor!==baseline.frontWinch?.anchor||Math.abs((next.frontWinch?.spool??0)-(baseline.frontWinch?.spool??0))>=1||JSON.stringify(next.anchors)!==JSON.stringify(baseline.anchors);
      if(!changed)return;
-     localStorage.setItem(AUTO_RECOVERY_SAVE_KEY,JSON.stringify(next));setAutomaticCheckpoint(next);
-   }catch{}
+     localStorage.setItem(AUTO_RECOVERY_SAVE_KEY,JSON.stringify(next));setAutomaticCheckpoint(next);if(!game.autoSaveAnnounced){game.autoSaveAnnounced=true;setNotice('AUTO-SAVE COMPLETE • LEVEL '+(game.jobIndex%JOBS.length+1));}
+   }catch{setNotice('AUTO-SAVE FAILED: browser storage or checkpoint error.');}
   };
   const saveOnHide=()=>{if(document.hidden)save();};
   const timer=window.setInterval(save,6000);
   document.addEventListener('visibilitychange',saveOnHide);
   window.addEventListener('pagehide',save);
+   window.addEventListener('blur',save);
   return()=>{
    window.clearInterval(timer);
    document.removeEventListener('visibilitychange',saveOnHide);
    window.removeEventListener('pagehide',save);
+    window.removeEventListener('blur',save);
   };
  },[]);
  useEffect(()=>{
@@ -1723,7 +1726,7 @@ export default function TowingGame(){
  </>;
  return <main className={'game-shell'+(menuOpen?' menu-active':'')+(cameraPanelOpen?' camera-active':'')}><div className={'scene'+(placingAnchor?' anchor-placement-scene':'')} ref={mount}/>
    {placingAnchor&&<div className="anchor-placement-hint" role="status"><b>{s?.customHookPlacement!==null?'SELECT CUSTOM HOOK':'PLACE GROUND ANCHOR'}</b><span>{s?.customHookPlacement!==null?'Tap a frame edge or bumper on the recovery vehicle.':'Tap a tree trunk or a clear spot to rig a temporary anchor.'}</span><button type="button" onClick={s?.customHookPlacement!==null?cancelCustomHook:cancelAnchorPlacement}>CANCEL PLACEMENT</button></div>}
-  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.04 • BOOM DIRECTION</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
+  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.05 • RECOVERY AUTO-SAVE</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
   <div className={'game-minimap '+(mapOpen?'map-expanded':'map-collapsed')} style={{position:'absolute',left:12,bottom:195,zIndex:9,width:mapOpen?146:106,height:mapOpen?166:36,pointerEvents:'auto',border:'2px solid #f3c851',borderRadius:12,background:'rgba(9,20,30,.88)',color:'#fff',boxShadow:'0 3px 14px #0008',padding:6,boxSizing:'border-box'}}>
    <button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(v=>!v)} style={{fontSize:11,fontWeight:800,width:'100%',background:'transparent',border:0,color:'white'}}>{mapOpen?'MAP −':'MAP +'}</button>
    {mapOpen&&<svg viewBox="0 0 140 140" width="132" height="132" aria-label="Map of recovery vehicles and destination">
