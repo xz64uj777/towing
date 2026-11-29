@@ -55,8 +55,8 @@ export function sampleSurface(levelIndex,x,z){
  ground=mix(ground,profiles.pavement,Math.max(road,lot));
  return {...ground,depth};
 }
-export function recoverySurfaceVelocity(x,z,yaw,roll,seconds,surface){
- const v=recoveryGroundVelocity(x,z,yaw,roll,seconds*surface.lateralGrip);
+export function recoverySurfaceVelocity(x,z,yaw,roll,seconds,surface,sideGrip=1){
+ const v=recoveryGroundVelocity(x,z,yaw,roll,seconds*surface.lateralGrip*sideGrip);
  // Isotropic rolling/water drag is separate from tire side-slip resistance.
  const drag=surface.drag+.16*(1-Math.max(0,Math.cos(roll)));
  const decay=Math.exp(-drag*seconds);
