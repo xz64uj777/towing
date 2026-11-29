@@ -1043,3 +1043,19 @@ test('recovery saves retain temporary anchor strength and disconnect obsolete fi
  assert.equal(restored.recoveryLines[1].connected,false);
  assert.equal(restored.recoveryLines[1].redirect,0);
 });
+
+test('jackknife checkpoints retain the fifth-wheel state without mutating the saved baseline',()=>{
+ const sim=checkpointFixture();
+ sim.late={coupled:true,splitNoted:false};
+ const career={jobCount:17};
+ const baseline=captureRecoverySave(career,sim);
+ sim.late.coupled=false;
+ sim.late.splitNoted=true;
+ assert.equal(baseline.equipment.late.coupled,true);
+ const saved=captureRecoverySave(career,sim),fresh=checkpointFixture();
+ fresh.late={coupled:true,splitNoted:false};
+ restoreRecoverySave(fresh,saved,checkpointVector);
+ assert.equal(fresh.late.coupled,false);
+ fresh.late.coupled=true;
+ assert.equal(saved.equipment.late.coupled,false);
+});

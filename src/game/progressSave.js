@@ -21,7 +21,7 @@ export function captureRecoverySave(career,s){
  equipment:Object.fromEntries(['parkingBrake','riggersDeployed','boomDeployed','boomAngle','boomSwing','boomExtension',
  'liftDeployed','liftHeight','liftExtension','gridWidth','armsClosed','loaded','strapsOn','bedTilt','bedSlide','bedProgress','hook',
  'hookPoint','hookRedirect','cableLength','woodlandExtracted','tankTrackReady','tankWinchEnd','tankTowReverse','bladeDepth','sandSink','rollbackLoadX','rollbackLoadYaw','rollbackLoadZ','recoveryDamage','siteFailed','autoLoad','autoUnload','dropoffArrived','dropoffComplete','winchSpeed','late']
- .map(k=>[k,s[k]])),
+ .map(k=>[k,k==='late'&&s.late?structuredClone(s.late):s[k]])),
  anchors:s.riggingAnchors.slice(3,5).map(a=>vec(a.pos)),
  anchorSetup:s.riggingAnchors.slice(3,5).map(a=>({capacity:a.capacity,tree:!!a.tree,ballast:!!a.ballast})),
  lines:s.recoveryLines.map(l=>({connected:l.connected,point:l.point,customPoint:l.customPoint?{...l.customPoint}:null,
@@ -57,7 +57,8 @@ export function restoreRecoverySave(s,saved,V){
  s.secondary.yaw=saved.secondary.yaw;s.secondary.yawVel=0;
  s.secondary.roll=saved.secondary.roll;s.secondary.rollVel=0;
  s.secondary.active=!!saved.secondary.active;s.secondary.mesh.visible=s.secondary.active;
- for(const [key,value] of Object.entries(saved.equipment))if(key in s)s[key]=value;
+ for(const [key,value] of Object.entries(saved.equipment))if(key in s&&key!=='late')s[key]=value;
+ if(s.late&&saved.equipment.late)Object.assign(s.late,structuredClone(saved.equipment.late));
  if(s.type.id==='hercules'){
   s.tankTrackReady=!!s.loaded||saved.equipment.tankTrackReady===true;
   s.tankTowReverse=saved.equipment.tankTowReverse===true;
