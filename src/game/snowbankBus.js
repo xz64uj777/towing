@@ -64,7 +64,20 @@ export function dress(T,bus){
  for(let z=-3.1;z<=3.2;z+=1.05)for(const side of [-1,1])addBox(T,bus,'school bus window',[.06,.52,.78],[side*1.16,2.35,z],black);
  addBox(T,bus,'school bus rub rail',[2.34,.1,8.5],[0,1.35,0],black);
  addBox(T,bus,'school bus stop lamp',[.2,.16,.16],[0,3.12,-4.15],red);
- for(const wheel of bus.userData.wheels??[])wheel.position.z=wheel.position.z<0?-3.45:3.25;
+ const points=[];
+ for(const x of [-1.14,0,1.14])for(const z of [-4.35,-2.9,-1.45,0,1.45,2.9,4.35]){
+  points.push({x,y:.995,z},{x,y:3.045,z});
+ }
+ const scale=bus.userData.scale;
+ for(const wheel of bus.userData.wheels??[]){
+  wheel.position.z=wheel.position.z<0?-3.45:3.25;
+  for(const side of [-1,1])for(let i=0;i<16;i++){
+   const angle=i*Math.PI/8;
+   points.push({x:wheel.position.x+side*.10*scale,y:wheel.position.y+Math.cos(angle)*.48*scale,
+    z:wheel.position.z+Math.sin(angle)*.48*scale});
+  }
+ }
+ bus.userData.terrainContacts=points;
 }
 export function create(T,scene){
  const geo=new T.PlaneGeometry(48,84,56,72);

@@ -53,3 +53,15 @@ export function recoveryRollStep(hull,roll,velocity,cableAcceleration,seconds){
  const nextRoll=roll+nextVelocity*seconds;
  return {roll:Math.atan2(Math.sin(nextRoll),Math.cos(nextRoll)),velocity:nextVelocity};
 }
+
+// Minimum root height that keeps the posed contact samples above the ground.
+export function terrainContactHeight(points,x,z,yaw,pitch,roll,height){
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+ let support=-Infinity;
+ for(const p of points){
+  const rx=p.x*cr-p.y*sr,ry=p.x*sr+p.y*cr;
+  const py=ry*cp-p.z*sp,pz=ry*sp+p.z*cp;
+  support=Math.max(support,height(x+rx*cy-pz*sy,z+rx*sy+pz*cy)-py);
+ }
+ return support+.008;
+}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {terrainContactHeight} from "./rollContact.js";
 import {lateJobs,lateByIndex,cableUpward} from './lateDispatches.js';
 import {siteConfig,siteHeight,siteSlope,siteSurface,siteGravity,siteRecoveryReady,createDispatchSite,constrainSiteTruck} from './dispatchSites.js';
 import {pointFrom,foldAngle,trailerSpawn,TRACTOR,TRAILER_YAW,TRAILER_NOSE,TRACTOR_REAR,GOALS,leftHighway,createState as jackknifeState,step as stepJackknife,recoveryReady as jackknifeReady,job as jackknifeJob,TRACTOR_MASS,TRAILER_MASS,FORCE_SCALE} from './interstateJackknife.js';
@@ -178,4 +179,19 @@ test('new scenes build finite geometry and leave the recovery path clear',()=>{
  assert.equal(busJob.name,'Bus in a Snowbank');
  assert.equal(hangJob.name,'Parking Garage Hang-Off');
  assert.ok(Math.abs(siteSlope(11,0,-100).x)<.08);
+});
+
+test('pitched and rolled contacts clear the snowbank across both ends of the bus',()=>{
+ const samples=[-4.35,-3.45,0,3.25,4.35].flatMap(z=>[-1.14,1.14].map(x=>({x,y:.14,z})));
+ for(const yaw of [0,Math.PI/2,2.2])for(const pitch of [-.74,.36]){
+  const roll=.28;
+  const rootY=terrainContactHeight(samples,BUS.x,BUS.z,yaw,pitch,roll,snowHeight);
+  const rotation=new THREE.Euler(pitch,-yaw,roll,'YXZ');
+  const clearance=samples.map(p=>{
+   const v=new THREE.Vector3(p.x,p.y,p.z).applyEuler(rotation);
+   return rootY+v.y-snowHeight(BUS.x+v.x,BUS.z+v.z);
+  });
+  assert.ok(clearance.every(gap=>gap>=0));
+  assert.ok(Math.min(...clearance)<.01);
+ }
 });
