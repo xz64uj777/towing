@@ -6,13 +6,15 @@ Run your own towing and recovery operation in a mobile-first 3D simulator. Start
 
 Position your truck, operate the hydraulics, rig the recovery, watch cable tension and stability, and finish the dispatch to earn your payout. This is a hands-on equipment simulator: loading, securement, unloading and stowing matter as much as driving.
 
-**Current game: Build .86 — Temporary Anchors.** The browser version includes thirteen dispatches, six playable trucks, career earnings and upgrades, touch and keyboard controls, and local progress saves. Development is ongoing, with gameplay feedback from the owner's hands-on testing.
+**Current game: Build 1.10 — Career Contracts.** The browser version includes seventeen dispatches, six playable trucks, separate career and test modes, touch and keyboard controls, and local progress saves. Development is ongoing, with gameplay feedback from the owner's hands-on testing.
 
 ## Career and dispatches
 
-Complete a job to earn cash and automatically advance to the next dispatch with its assigned truck. Use **MENU → FLEET / GARAGE** to spend earnings on engine and winch upgrades (three levels each, costing $500, $1,000 and $1,500). The HUD tracks cash, completed dispatches and equipment upgrades.
+Use **MENU → START / RESUME CAREER** to begin a separate campaign. Complete contracts in order to unlock the next dispatch. Career payouts fund the assigned trucks required for later contracts, plus engine and winch upgrades (three levels each, costing $500, $1,000 and $1,500). Career progress saves separately on this device.
 
-During development, **all jobs and trucks are available in test mode**. You can choose a dispatch from the MENU job selector or test-drive another truck in the garage without purchasing it. Career progression still records your earnings and completed jobs, and the thirteen-dispatch sequence repeats after the last rescue.
+**Test mode remains unrestricted.** Switch to it from the MENU to select any dispatch or test-drive any truck without buying it. Its cash, upgrades and saves are separate from career mode. An unfinished dispatch is abandoned when switching modes.
+
+In career mode, the next contract appears after a successful dispatch. Buy its assigned truck in **FLEET / GARAGE**, then accept it from the unlocked-contract selector. Previously unlocked contracts can be replayed. Completing the final contract ends the campaign; all contracts remain available to replay.
 
 | # | Dispatch | Assigned truck | Base payout |
 | --- | --- | --- | ---: |
@@ -29,6 +31,10 @@ During development, **all jobs and trucks are available in test mode**. You can 
 | 11 | [Interstate Semi Jackknife](https://xz64uj777.github.io/towing/?level=11) | Heavy Rotator | $6,500 |
 | 12 | [Bus in a Snowbank](https://xz64uj777.github.io/towing/?level=12) | Heavy Rotator | $5,200 |
 | 13 | [Parking Garage Hang-Off](https://xz64uj777.github.io/towing/?level=13) | Heavy Rotator or Medium Wrecker | $4,600 |
+| 14 | Night Repo Grab | Light Wheel-Lift | $1,500 |
+| 15 | Flooded Underpass | Rollback Flatbed + Medium Wrecker | $1,200 per vehicle |
+| 16 | Low Bridge Box Truck | Heavy Rotator | $4,400 |
+| 17 | Trench Excavator | Heavy Rotator | $5,200 |
 
 Interstate Semi Jackknife leaves a folded tractor-trailer across a closed highway. The fifth wheel holds under a light pull and releases once the units are winched apart. Upright both and park each one on a shoulder so the travel lanes are clear. Crossing the guardrail fails the call.
 

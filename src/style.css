@@ -303,6 +303,11 @@
  touch-action:manipulation;
 }
 .toolbar.menu-open .toolbar-panel select{font-weight:850}
+.career-dispatch-board{display:grid;gap:5px;margin-top:6px;padding:6px;border:1px solid #e4bd50;border-radius:7px;background:rgba(7,20,25,.88);font-size:10px}
+.career-dispatch-board b{color:#ffe07a;letter-spacing:.04em}
+.career-next-contract{display:grid;gap:5px}
+.career-next-contract button{padding:6px;border:1px solid #d7ac3e;border-radius:6px;background:#28534b;color:#fff;font-weight:800}
+.garage-buy:disabled{opacity:.65;cursor:default}
 @media(max-height:540px) and (orientation:landscape){
  .toolbar.menu-open .toolbar-panel{
   inset:calc(48px + env(safe-area-inset-top)) 9px calc(9px + env(safe-area-inset-bottom)) 9px!important;

@@ -27,6 +27,7 @@ import {addRotatorBody,detailRotatorRig} from './heavyRotatorModel.js';
 import {addFleetBody,addOffroadBody,detailMediumRig,detailCarrierDeck} from './fleetModels.js';
 import {steeringStep,brakeStep,chassisGrade,cameraGroundClearance} from './drivingPhysics.js';
 import { canCompleteJob, minimapX, minimapY, wheelLiftCaptureReady, wheelLiftMotionReady, wheelLiftLockReady, wheelLiftStrapReady, wheelLiftTransportReady, winchLoadBand, stopWinchCoast, canPowerBothRecoveryLines, parkingBrakeForRiggers, cameraPresetPose, recoveryYawMoment, recoveryYawStep } from './gameRules.js';
+import {CAREER_MODE,TEST_MODE,createCareerProfile,normalizeCareerProfile,canLaunchCareerJob,buyCareerTruck,completeCareerJob,acceptCareerJob} from './careerProgress.js';
 import {registerExtraLevels,extraRuntime,prepareExtraSite} from './extraLevels.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -135,17 +136,23 @@ const isDitchPull=s=>s.type.id==='medium'&&JOBS[s.jobIndex%JOBS.length].kind==='
 // Match the actual rendered pickup's grounded pose and scaled attachment point.
 const ordinaryEye=s=>{if(s.type.id==='hercules')return tankEye(s,s.tankWinchEnd);const point=RECOVERY_POINTS[s.hookPoint];if(!isDitchPull(s))return recoveryAnchor(s.type.id==='rotator'||s.pickup.userData.terrainContacts?primaryRecoveryTarget(s):{pos:s.pickPos,yaw:s.pickYaw,roll:0},point);const k=s.pickup.userData.scale,p=ditchContactPose(s.pickPos.x,s.pickPos.z,s.pickYaw,k);return V(s.pickPos.x,p.height,s.pickPos.z).add(V(point.x*k,point.y*k,point.z*k).applyEuler(new THREE.Euler(p.pitch,-s.pickYaw,p.roll,'YXZ')));};
 const AUTO_RECOVERY_SAVE_KEY='towing-autosave-v1';
-const loadCareer=()=>{
+const loadCareer=(requestedMode)=>{
+ const mode=requestedMode??(localStorage.getItem('towing-active-mode')===CAREER_MODE?CAREER_MODE:TEST_MODE);
  let saved={};
- try{saved=JSON.parse(localStorage.getItem('towing-career')||'{}')??{};}catch{}
+ try{saved=JSON.parse(localStorage.getItem(mode===CAREER_MODE?'towing-career-career':'towing-career')||'{}')??{};}catch{}
+ if(mode===CAREER_MODE&&!Object.keys(saved).length)saved=createCareerProfile(JOBS[0].truck,JOBS.length);
  const savedJob=migrateJobIndex(saved.job??0,saved.jobCount??7,JOBS.length);
  const requested=Number(new URLSearchParams(window.location.search).get('level'));
  const requestedIndex=Number.isInteger(requested)&&requested>=1&&requested<=JOBS.length?requested-1:null;
- const job=requestedIndex===null||savedJob%JOBS.length===requestedIndex?savedJob:requestedIndex;
+ const job=mode===CAREER_MODE||requestedIndex===null||savedJob%JOBS.length===requestedIndex?savedJob:requestedIndex;
  prepareExtraSite(job%JOBS.length,{...saved,job});
  const assignedTruck=JOBS[job%JOBS.length].truck;
+ if(mode===CAREER_MODE){
+  const profile=normalizeCareerProfile({...createCareerProfile(JOBS[0].truck,JOBS.length),...saved,job},{jobCount:JOBS.length,truckIds:FLEET.map(truck=>truck.id),starterTruck:JOBS[0].truck});
+  return {...profile,job,jobCount:JOBS.length,mode,selected:profile.owned.includes(assignedTruck)?assignedTruck:JOBS[0].truck};
+ }
  const selected=job===savedJob&&FLEET.some(truck=>truck.id===saved.selected)?saved.selected:assignedTruck;
- return {...saved,job,jobCount:JOBS.length,selected};
+ return {cash:0,completed:0,engine:0,winch:0,owned:[JOBS[0].truck],...saved,job,jobCount:JOBS.length,mode:TEST_MODE,selected};
 };
 const clearAutomaticCheckpoint=jobIndex=>{
  try{
@@ -315,23 +322,23 @@ function Hold({label,onDown,onUp,wide=false,disabled=false}) {
  onBlur={releaseKey} onContextMenu={e=>e.preventDefault()}>{label}</button>;
 }
 export default function TowingGame(){
- const [career,setCareer]=useState(()=>({cash:0,completed:0,engine:0,winch:0,owned:['light'],...loadCareer()}));
+ const [career,setCareer]=useState(()=>loadCareer());
  const careerRef=useRef(career);careerRef.current=career;
  const [automaticCheckpoint,setAutomaticCheckpoint]=useState(()=>{
   try{
    const checkpoint=parseRecoverySave(localStorage.getItem(AUTO_RECOVERY_SAVE_KEY),JOBS.length);
-   return checkpoint?.jobIndex===career.job&&checkpoint.career.selected===career.selected&&
+   return (checkpoint?.career.mode??TEST_MODE)===career.mode&&checkpoint?.jobIndex===career.job&&checkpoint.career.selected===career.selected&&
     checkpointSiteCompatible(checkpoint,JOBS.length)?checkpoint:null;
   }catch{return null;}
  });
  const pendingRestore=useRef(null);
  const [restoreSequence,setRestoreSequence]=useState(0),[showFrontWinch,setShowFrontWinch]=useState(false);
  const [savedCheckpoint,setSavedCheckpoint]=useState(()=>{
-  try{return parseRecoverySave(localStorage.getItem(RECOVERY_SAVE_KEY),JOBS.length)}catch{return null}
+  try{const checkpoint=parseRecoverySave(localStorage.getItem(RECOVERY_SAVE_KEY),JOBS.length);return (checkpoint?.career.mode??TEST_MODE)===career.mode?checkpoint:null}catch{return null}
  });
  const [settingsOpen,setSettingsOpen]=useState(false),[mapOpen,setMapOpen]=useState(false),[menuOpen,setMenuOpen]=useState(false),[recoveryOpen,setRecoveryOpen]=useState(true);const [settings,setSettings]=useState(()=>{try{return {steering:1,boom:1,winch:1,driveMode:'joystick',soundMuted:false,soundVolume:.7,...JSON.parse(localStorage.getItem('towing-controls')||'{}')}}catch{return {steering:1,boom:1,winch:1,driveMode:'joystick',soundMuted:false,soundVolume:.7}}});const settingsRef=useRef(settings);settingsRef.current=settings;const changeSetting=(key,value)=>setSettings(old=>{const next={...old,[key]:value};settingsRef.current=next;try{localStorage.setItem('towing-controls',JSON.stringify(next))}catch{}return next;});
  const [activeRecoveryLine,setActiveRecoveryLine]=useState(0),[winchSpeed,setWinchSpeed]=useState('medium'),[placingAnchor,setPlacingAnchor]=useState(false);const [garage,setGarage]=useState(false),[notice,setNotice]=useState(''),[hydraulic,setHydraulic]=useState({x:0,y:0}),[boomStick,setBoomStick]=useState({x:0,y:0}),[cameraMode,setCameraMode]=useState('orbit'),[cameraPanelOpen,setCameraPanelOpen]=useState(false);
- const saveCareer=fn=>setCareer(old=>{const next=fn(old);careerRef.current=next;try{localStorage.setItem('towing-career',JSON.stringify(next))}catch{}return next;});
+ const saveCareer=fn=>setCareer(old=>{const next=fn(old);careerRef.current=next;try{localStorage.setItem(next.mode===CAREER_MODE?'towing-career-career':'towing-career',JSON.stringify(next));localStorage.setItem('towing-active-mode',next.mode??TEST_MODE);}catch{}return next;});
  const audioRef=useRef(null);
  useEffect(()=>{
   const audio=createGameAudio();audioRef.current=audio;
@@ -1122,8 +1129,11 @@ export default function TowingGame(){
       try{const oldSave=parseRecoverySave(localStorage.getItem(RECOVERY_SAVE_KEY),JOBS.length);
        if(oldSave?.jobIndex===s.jobIndex){localStorage.removeItem(RECOVERY_SAVE_KEY);setSavedCheckpoint(null);}}
       catch{}
-      saveCareer(p=>({...p,cash:p.cash+reward,completed:p.completed+1,job:p.job+1,selected:JOBS[(p.job+1)%JOBS.length].truck}));
-      setNotice('JOB COMPLETE +$'+reward+(damage?' • Damage deduction $'+damage:'')+'! Next dispatch automatically loaded.');
+      const completedMode=careerRef.current.mode??TEST_MODE;
+      saveCareer(p=>p.mode===CAREER_MODE
+       ?completeCareerJob(p,s.jobIndex,reward,JOBS.length)
+       :({...p,cash:p.cash+reward,completed:p.completed+1,job:p.job+1,selected:JOBS[(p.job+1)%JOBS.length].truck}));
+      setNotice('JOB COMPLETE +$'+reward+(damage?' • Damage deduction $'+damage:'')+(completedMode===CAREER_MODE?'! Contract complete — return to dispatch to accept the next job.':'! Next dispatch automatically loaded.'));
     }
     if(n===steps-1){if(s.hook){const eye=isRollback?rollbackEye(s):ordinaryEye(s);updateWinchLine(cable,guide?[pa,guide,eye]:[pa,eye],s.cableLength,s.tension,supportGround);}else cable.visible=false;}
    }
@@ -1705,8 +1715,41 @@ export default function TowingGame(){
   s.dropoffComplete=false;s.dropoffArrived=false;s.strapsOn=true;s.loaded=true;s.hook=false;s.winch=false;s.winchOut=false;s.tension=0;s.pickVel.set(0,0,0);
   setNotice('Four wheel straps fitted. Hold TILT UP, then SLIDE IN. Release park brake when bed is stowed.');
  };
- const chooseTruck=id=>{const t=FLEET.find(x=>x.id===id);if(!t)return;saveCareer(p=>({...p,selected:id,owned:FLEET.map(truck=>truck.id)}));setNotice('TEST MODE: '+t.name+' ready.');};
- const selectTestJob=index=>{const j=JOBS[index];if(!j)return;saveCareer(p=>{prepareExtraSite(index,{...p,job:index});return {...p,job:index,selected:j.truck,owned:FLEET.map(truck=>truck.id)};});setGarage(false);setHelp(false);setNotice('TEST JOB: '+j.name+' — '+FLEET.find(t=>t.id===j.truck).name);};
+ const activateMode=mode=>{
+  if(mode===careerRef.current.mode)return;
+  if(sim.current&&!sim.current.jobDone&&!window.confirm('Switch modes? Your current unfinished dispatch will be abandoned.'))return;
+  const next=loadCareer(mode);
+  careerRef.current=next;setCareer(next);pendingRestore.current=null;setRestoreSequence(v=>v+1);
+  try{
+   localStorage.setItem('towing-active-mode',mode);
+   const auto=parseRecoverySave(localStorage.getItem(AUTO_RECOVERY_SAVE_KEY),JOBS.length);
+   const manual=parseRecoverySave(localStorage.getItem(RECOVERY_SAVE_KEY),JOBS.length);
+   setAutomaticCheckpoint((auto?.career.mode??TEST_MODE)===mode&&auto?.jobIndex===next.job&&auto.career.selected===next.selected&&checkpointSiteCompatible(auto,JOBS.length)?auto:null);
+   setSavedCheckpoint((manual?.career.mode??TEST_MODE)===mode?manual:null);
+  }catch{setAutomaticCheckpoint(null);setSavedCheckpoint(null);}
+  prepareExtraSite(next.job%JOBS.length,{...next,job:next.job});
+  setGarage(false);setHelp(false);setMenuOpen(false);
+  setNotice(mode===CAREER_MODE?'CAREER MODE: Dispatches unlock in order. Earn cash, buy the assigned truck, then accept the next contract.':'TEST MODE: All dispatches and trucks are available.');
+ };
+ const chooseTruck=id=>{const t=FLEET.find(x=>x.id===id);if(!t||careerRef.current.mode===CAREER_MODE)return;saveCareer(p=>({...p,selected:id,owned:FLEET.map(truck=>truck.id)}));setNotice('TEST MODE: '+t.name+' ready.');};
+ const selectTestJob=index=>{const j=JOBS[index];if(!j||careerRef.current.mode===CAREER_MODE)return;saveCareer(p=>{prepareExtraSite(index,{...p,job:index});return {...p,job:index,selected:j.truck,owned:FLEET.map(truck=>truck.id)};});setGarage(false);setHelp(false);setNotice('TEST JOB: '+j.name+' — '+FLEET.find(t=>t.id===j.truck).name);};
+ const buyCareerVehicle=id=>{
+  const truck=FLEET.find(t=>t.id===id);if(!truck)return;
+  const result=buyCareerTruck(careerRef.current,id,truck.price);
+  if(!result.ok){setNotice(result.reason==='owned'?'You already own this truck.':'Need $'+truck.price+' to buy the '+truck.name+'.');return;}
+  saveCareer(()=>result.profile);setNotice(truck.name+' purchased for $'+truck.price+'.');
+ };
+ const acceptCareerDispatch=index=>{
+  const job=JOBS[index],active=sim.current;
+  if(!job||careerRef.current.mode!==CAREER_MODE)return;
+  if(active&&!active.jobDone){setNotice('Finish the active dispatch before accepting another contract.');return;}
+  const result=acceptCareerJob(careerRef.current,index,job);
+  if(!result.ok){setNotice(result.reason==='locked'?'That contract is still locked.':'Buy the assigned '+FLEET.find(t=>t.id===job.truck)?.name+' before accepting this contract.');setGarage(true);return;}
+  saveCareer(p=>{const accepted=acceptCareerJob(p,index,job);if(!accepted.ok)return p;prepareExtraSite(index,{...accepted.profile,job:index});return accepted.profile;});
+  if(active){clearAutomaticCheckpoint(active.jobIndex);}
+  setAutomaticCheckpoint(null);pendingRestore.current=null;setGarage(false);setHelp(false);setMenuOpen(false);
+  setNotice('CONTRACT ACCEPTED: '+job.name+' — '+FLEET.find(t=>t.id===job.truck).name+' assigned.');
+ };
  const changeCamera=mode=>{
    if(!CAMERA_MODES.some(([id])=>id===mode))return;
    const s=sim.current;
@@ -1735,7 +1778,7 @@ export default function TowingGame(){
  </>;
  return <main className={'game-shell'+(menuOpen?' menu-active':'')+(cameraPanelOpen?' camera-active':'')}><div className={'scene'+(placingAnchor?' anchor-placement-scene':'')} ref={mount}/>
    {placingAnchor&&<div className="anchor-placement-hint" role="status"><b>{s?.customHookPlacement!==null?'SELECT CUSTOM HOOK':'PLACE GROUND ANCHOR'}</b><span>{s?.customHookPlacement!==null?'Tap a frame edge or bumper on the recovery vehicle.':'Tap a tree trunk or a clear spot to rig a temporary anchor.'}</span><button type="button" onClick={s?.customHookPlacement!==null?cancelCustomHook:cancelAnchorPlacement}>CANCEL PLACEMENT</button></div>}
-  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):'CAREER MODE • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.09 • GARAGE DECK EDGE</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
+  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):(career.mode===CAREER_MODE?'CAREER MODE':'TEST MODE')+' • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.10 • CAREER CONTRACTS</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
   <div className={'game-minimap '+(mapOpen?'map-expanded':'map-collapsed')} style={{position:'absolute',left:12,bottom:195,zIndex:9,width:mapOpen?146:106,height:mapOpen?166:36,pointerEvents:'auto',border:'2px solid #f3c851',borderRadius:12,background:'rgba(9,20,30,.88)',color:'#fff',boxShadow:'0 3px 14px #0008',padding:6,boxSizing:'border-box'}}>
    <button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(v=>!v)} style={{fontSize:11,fontWeight:800,width:'100%',background:'transparent',border:0,color:'white'}}>{mapOpen?'MAP −':'MAP +'}</button>
    {mapOpen&&<svg viewBox="0 0 140 140" width="132" height="132" aria-label="Map of recovery vehicles and destination">
@@ -1770,13 +1813,18 @@ export default function TowingGame(){
    </svg>}
   </div>
   {menuOpen&&<section className="mission">
-   <div className="eyebrow">DISPATCH #{career.job%JOBS.length+1} · {career.completed} COMPLETED</div>
+   <div className="eyebrow">{career.mode===CAREER_MODE?'CAREER CONTRACT':'TEST DISPATCH'} #{career.job%JOBS.length+1} · {career.completed} COMPLETED</div>
    <b>{currentJob.name}</b>
    <span>{(currentJob.kind==='woodland'&&s?.woodlandExtracted
     ?s.loaded&&s.strapsOn?'Tow the truck back to the green trailhead bay. Park, remove the straps, lower the lift and open the L-arms.'
      :'The truck is clear. Disconnect the winch, align the wheel lift and secure both front tires.'
     :currentJob.brief)??(career.job%JOBS.length===3?'Recover a rolled heavy truck from a steep 60-ft wooded ravine below a broken guardrail. Anchor on firm ground and use both lines against the uphill slope.':currentJob.kind==='tow'?'Capture both tires, raise and strap, drive to the depot, then park, unstrap, lower and release.':currentJob.kind==='flatbed'?'Disabled AWD crossover: park, slide out, tilt down, hook and winch aboard. Fit four straps, tilt up, slide in and deliver. Unload and stow at depot.':currentJob.kind==='heavy'?'Use LINE A and B to right the rollover and pull every vehicle into the green recovery zone.':'Pickup stuck in the ditch: park on the road, deploy boom, connect hook and winch the truck into the green recovery circle.')} Reward: {'$'}{currentJob.pay}{currentJob.kind==='flatbed'&&s?.recoveryDamage>0?' · DAMAGE −$'+s.recoveryDamage+' · NET $'+rollbackNetPay(currentJob.pay,s.recoveryDamage):''}</span>
    <div className="stats"><span>CASH {'$'}{career.cash}</span><span>ENGINE {career.engine}/3 · WINCH {career.winch}/3</span></div>
+   {career.mode===CAREER_MODE&&<div className="career-dispatch-board">
+    <b>CONTRACT BOARD · {career.unlockedJobs}/{JOBS.length} UNLOCKED</b>
+    {s?.jobDone&&career.unlockedJobs>career.job+1&&career.unlockedJobs<=JOBS.length&&(()=>{const nextIndex=career.unlockedJobs-1,nextJob=JOBS[nextIndex],truck=FLEET.find(t=>t.id===nextJob.truck),owned=career.owned.includes(nextJob.truck);return <div className="career-next-contract"><span>NEXT: {nextJob.name} · {truck?.name} · PAY ${nextJob.pay}</span>{owned?<button type="button" onClick={()=>acceptCareerDispatch(nextIndex)}>ACCEPT NEXT CONTRACT</button>:<button type="button" onClick={()=>setGarage(true)}>BUY ASSIGNED TRUCK · ${truck?.price}</button>}</div>;})()}
+    {s?.jobDone&&career.job===JOBS.length-1&&career.unlockedJobs===JOBS.length&&<span>CAREER COMPLETE · All contracts are now available to replay.</span>}
+   </div>}
    <div className="stats">
     {currentJob.kind==='heavy'?<span>RECOVERY LINES {s?.recoveryLines.filter(line=>line.connected).length??0}/2 CONNECTED</span>:<span>{hud.hook?'CABLE CONNECTED':'CABLE DISCONNECTED'}</span>}
     <span>{s?.siteFailed?'FAILED — RESTART JOB':currentJob.kind==='heavy'?'ROLL '+((hud.roll??0)*180/Math.PI).toFixed(0)+'°'+(currentJob.second?' / 2: '+((hud.roll2??0)*180/Math.PI).toFixed(0)+'°':''):hud.tension.toFixed(1)+' kN · '+(hud.range?.toFixed(0)??'--')+' m'}</span>
@@ -1939,9 +1987,14 @@ export default function TowingGame(){
    <div className="checkpoint-caption">{savedCheckpoint?'SAVED: LEVEL '+(savedCheckpoint.jobIndex%JOBS.length+1)+' • '+JOBS[savedCheckpoint.jobIndex%JOBS.length].name:'NO IN-PROGRESS SAVE'}</div>
    {automaticCheckpoint&&<button className="checkpoint-resume" onClick={()=>resumeSavedJob(true)}>RESUME AUTO-SAVE • LEVEL {automaticCheckpoint.jobIndex%JOBS.length+1}</button>}<button className="checkpoint-save" onClick={saveInProgress}>SAVE IN-PROGRESS</button>
    {savedCheckpoint&&<><button className="checkpoint-resume" onClick={()=>resumeSavedJob()}>RESUME SAVED JOB</button><button className="checkpoint-delete" onClick={deleteSavedJob}>DELETE SAVED JOB</button></>}
-  </div><select aria-label="Select test job" value={career.job%JOBS.length} onChange={e=>selectTestJob(Number(e.target.value))} style={{background:"#153c43",color:"#fff",border:"2px solid #f3c851",borderRadius:7,padding:"8px",fontWeight:800,maxWidth:190}}>{JOBS.map((job,index)=><option key={job.name} value={index}>{index+1}. {job.name}</option>)}</select><button onClick={()=>{setMenuOpen(false);reset();setNotice('Dispatch: '+JOBS[careerRef.current.job%JOBS.length].name);}}>RESTART JOB</button><button onClick={()=>{setMenuOpen(false);setGarage(v=>!v);setHelp(false);}}>FLEET / GARAGE</button><button onClick={()=>{setMenuOpen(false);reset();}}>RESET</button><button onClick={()=>{setMenuOpen(false);changeCamera('orbit');}}>RESET CAMERA</button><button onClick={()=>{setMenuOpen(false);setSettingsOpen(v=>!v);}}>SETTINGS</button><button aria-pressed={!settings.soundMuted} onClick={()=>{const muted=!settings.soundMuted;if(!muted)audioRef.current?.unlock();else audioRef.current?.silence();changeSetting('soundMuted',muted);}}>{settings.soundMuted?'SOUND OFF':'SOUND ON'}</button><button onClick={()=>{setMenuOpen(false);setHelp(v=>!v);}}>CONTROLS</button></div>}</div>
+  </div>
+   <button type="button" className="mode-switch" onClick={()=>activateMode(career.mode===CAREER_MODE?TEST_MODE:CAREER_MODE)}>{career.mode===CAREER_MODE?'SWITCH TO TEST MODE':'START / RESUME CAREER'}</button>
+   {career.mode===CAREER_MODE
+    ?<select aria-label="Select unlocked career contract" value={career.job%JOBS.length} onChange={e=>acceptCareerDispatch(Number(e.target.value))} style={{background:"#153c43",color:"#fff",border:"2px solid #f3c851",borderRadius:7,padding:"8px",fontWeight:800,maxWidth:190}}>{JOBS.map((job,index)=><option key={job.name} value={index} disabled={!canLaunchCareerJob(career,index,job)||!!(s&&!s.jobDone&&index!==career.job)}>{index+1}. {job.name}{career.owned.includes(job.truck)?'':' · BUY '+FLEET.find(t=>t.id===job.truck)?.name}</option>)}</select>
+    :<select aria-label="Select test job" value={career.job%JOBS.length} onChange={e=>selectTestJob(Number(e.target.value))} style={{background:"#153c43",color:"#fff",border:"2px solid #f3c851",borderRadius:7,padding:"8px",fontWeight:800,maxWidth:190}}>{JOBS.map((job,index)=><option key={job.name} value={index}>{index+1}. {job.name}</option>)}</select>}
+   <button onClick={()=>{setMenuOpen(false);reset();setNotice('Dispatch: '+JOBS[careerRef.current.job%JOBS.length].name);}}>RESTART JOB</button><button onClick={()=>{setMenuOpen(false);setGarage(v=>!v);setHelp(false);}}>FLEET / GARAGE</button><button onClick={()=>{setMenuOpen(false);reset();}}>RESET</button><button onClick={()=>{setMenuOpen(false);changeCamera('orbit');}}>RESET CAMERA</button><button onClick={()=>{setMenuOpen(false);setSettingsOpen(v=>!v);}}>SETTINGS</button><button aria-pressed={!settings.soundMuted} onClick={()=>{const muted=!settings.soundMuted;if(!muted)audioRef.current?.unlock();else audioRef.current?.silence();changeSetting('soundMuted',muted);}}>{settings.soundMuted?'SOUND OFF':'SOUND ON'}</button><button onClick={()=>{setMenuOpen(false);setHelp(v=>!v);}}>CONTROLS</button></div>}</div>
   {settingsOpen&&<aside className="help" style={{zIndex:30,maxWidth:310}}><button onClick={()=>setSettingsOpen(false)}>×</button><b>CONTROL SETTINGS</b>{[['steering','Driving sensitivity',0.4,1.6],['boom','Boom / hydraulic sensitivity',0.3,2],['winch','Winch speed',0.3,2]].map(([key,label,min,max])=><label key={key}>{label}: {settings[key].toFixed(1)}× <input type="range" min={min} max={max} step="0.1" value={settings[key]} onChange={e=>changeSetting(key,Number(e.target.value))}/></label>)}<label>Sound <input type="checkbox" checked={!settings.soundMuted} onChange={e=>{if(e.target.checked)audioRef.current?.unlock();else audioRef.current?.silence();changeSetting('soundMuted',!e.target.checked);}}/></label><label>Sound volume: {Math.round((settings.soundVolume??.7)*100)}% <input type="range" min="0" max="1" step="0.05" value={settings.soundVolume??.7} onChange={e=>changeSetting('soundVolume',Number(e.target.value))}/></label><label>Steering <select value={settings.driveMode} onChange={e=>changeSetting('driveMode',e.target.value)}><option value="joystick">Joystick</option><option value="arrows">Arrows</option></select></label><small>Saved on this device.</small></aside>}{notice&&<div className="game-notice" onClick={()=>setNotice('')}>{notice} ✕</div>}
-  {garage&&<aside className="help garage"><button onClick={()=>setGarage(false)}>×</button><b>RECOVERY GARAGE</b><span>TEST MODE: All jobs and trucks unlocked. Choose any job from the bottom toolbar.</span><span>Balance: ${career.cash}</span><div className="fleet-list">{FLEET.map(t=><button key={t.id} className="garage-buy" onClick={()=>chooseTruck(t.id)}>{t.name} · {career.selected===t.id?'SELECTED':'TEST DRIVE'}</button>)}</div><button className="garage-buy" onClick={()=>upgrade('engine')}>ENGINE LV {career.engine}/3 · {'$'+(career.engine+1)*500}</button><button className="garage-buy" onClick={()=>upgrade('winch')}>WINCH LV {career.winch}/3 · {'$'+(career.winch+1)*500}</button><small>Progress saves on this device.</small></aside>}
+  {garage&&<aside className="help garage"><button onClick={()=>setGarage(false)}>×</button><b>{career.mode===CAREER_MODE?'CAREER GARAGE':'TEST GARAGE'}</b><span>{career.mode===CAREER_MODE?'Buy the truck assigned to your next unlocked contract. Contract vehicles must be owned before dispatch.':'TEST MODE: All jobs and trucks unlocked. Choose any job from the bottom toolbar.'}</span><span>Balance: ${career.cash}</span><div className="fleet-list">{FLEET.map(t=><button key={t.id} className="garage-buy" disabled={career.mode===CAREER_MODE&&career.owned.includes(t.id)} onClick={()=>career.mode===CAREER_MODE?buyCareerVehicle(t.id):chooseTruck(t.id)}>{t.name} · {career.mode===CAREER_MODE?(career.owned.includes(t.id)?'OWNED':'BUY · $'+t.price):(career.selected===t.id?'SELECTED':'TEST DRIVE')}</button>)}</div><button className="garage-buy" onClick={()=>upgrade('engine')}>ENGINE LV {career.engine}/3 · {'$'+(career.engine+1)*500}</button><button className="garage-buy" onClick={()=>upgrade('winch')}>WINCH LV {career.winch}/3 · {'$'+(career.winch+1)*500}</button><small>Progress saves on this device.</small></aside>}
   {help&&<aside className="help instructions-panel" role="dialog" aria-label="Game instructions"><button type="button" className="instructions-close" onClick={()=>setHelp(false)} aria-label="Close instructions">×</button><button type="button" className="instructions-start" onClick={()=>setHelp(false)}>▶ START GAME</button><b>HOW TO OPERATE</b><span>Use the left joystick to steer. Reverse and gas are on the right. Release the gas to slow down; use PARK BRAKE to stop and secure the truck. Deploy the boom and parking brake before winching. The boom controls appear on the left. Move the joystick up or down to raise or lower the boom, and left or right to swing the rotator. Hold EXTEND or RETRACT to change its length. Winching heavy recoveries still requires both park brake and riggers. Park brake is required for capturing the tires and all heavy recovery operations; both light and medium wheel lifts can be deployed and adjusted at walking speed without the park brake while unloaded. Use CAM to cycle camera views or ANGLES for RAVINE, FREE, CHASE, REAR, FRONT, LEFT, RIGHT, TOP, HOOK and WIDE views. Drag to orbit; pinch to zoom any view. Drive within 24 m to hook the pickup. Light wheel-lift: tap LOWER WHEEL LIFT while moving slowly, reverse beneath the front tires until the status says TIRES ALIGNED, stop and apply PARK BRAKE, tap CLOSE L-ARMS, hold LIFT UP, tap FIT TIRE STRAPS, release brake and tow. Open WHEEL LIFT on the right to access these buttons. MENU opens separately at the top right. Flatbed: park and hold SLIDE OUT, then TILT DOWN. Hook and winch aboard; FIT 4 STRAPS. Hold TILT UP, then SLIDE IN before driving. At depot deploy the ramp manually, REMOVE 4 STRAPS, winch out, unhook on the ground, release PARK and creep forward clear of the car, then park and stow the deck. Ramp contact costs $75 per incident. If misaligned, unhook and reposition. Medium wrecker: fixed rear boom raises/lowers and telescopes but does not swing. Deploy the separate wheel lift while stopped or creeping in reverse. Hold LIFT UP/DOWN and adjust GRID width while lining up. Stop and apply PARK BRAKE to close L-arms, raise the captured axle and FIT STRAPS. At the green recovery circle, park, REMOVE STRAPS, lower the lift and release the tires. Only the heavy rotator can swing its boom with the riggers deployed. For a heavy rollover: deploy riggers and boom, connect LINE A and B to suitable simulated frame points, hold each independent winch (or use WINCH BOTH / PAY BOTH to operate them together) and watch the roll angle and tension. A connected idle line holds its length and can gain tension when another line pulls against it. Four outrigger pads settle independently. Watch PADS and LEAN; incomplete or highly loaded support slows reel-in, and fewer than two contacts prevents reel-in. Pay out to unload the rig. Some jobs have two trucks; select TARGET VEHICLE 1 or 2 for each line and bring both upright into the recovery zone. Game forces are simplified and not real-world rigging instructions. Buy trucks in FLEET / GARAGE.</span><small>Keyboard: W/S drive & reverse · A/D steer · H hook · R winch</small></aside>}
  </main>;
 }
