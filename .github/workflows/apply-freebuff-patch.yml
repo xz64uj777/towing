@@ -1,0 +1,31 @@
+name: Apply freebuff patch
+
+on:
+  push:
+    branches:
+      - freebuff-upload/objectives
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch and push branch
+        run: |
+          set -euo pipefail
+          tail -n +2 freebuff.patch.b64 | tr -d '\n' | base64 -d | gunzip > /tmp/fb.patch
+          wc -l /tmp/fb.patch
+          git config user.name "freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B feat/objectives-consequences origin/main
+          git apply --stat /tmp/fb.patch
+          git apply /tmp/fb.patch
+          git add -A
+          git commit -m "Add live dispatch checklist and overload consequences"
+          git push origin HEAD:refs/heads/feat/objectives-consequences
