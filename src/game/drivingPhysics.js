@@ -1,9 +1,10 @@
 // Game-tuned vehicle controls, not real truck performance specifications.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function steeringStep(previous,input,sensitivity,speed,dt,heavy=false){
- const max=(heavy?.49:.62)-Math.min(.35,Math.abs(speed)/22*.35);
+export function steeringStep(previous,input,sensitivity,speed,dt,heavy=false,urban=false){
+ const profile=urban?{max:.82,falloff:.46,rate:3.6}:heavy?{max:.49,falloff:.35,rate:1.25}:{max:.62,falloff:.35,rate:2.5};
+ const max=profile.max-Math.min(profile.falloff,Math.abs(speed)/22*profile.falloff);
  const target=clamp(input*sensitivity,-1,1)*max;
- const change=(heavy?1.25:2.5)*Math.max(0,dt);
+ const change=profile.rate*Math.max(0,dt);
  return previous+clamp(target-previous,-change,change);
 }
 export function brakeStep(speed,rate,dt){

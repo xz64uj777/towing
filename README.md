@@ -6,7 +6,7 @@ Run your own towing and recovery operation in a mobile-first 3D simulator. Start
 
 Position your truck, operate the hydraulics, rig the recovery, watch cable tension and stability, and finish the dispatch to earn your payout. This is a hands-on equipment simulator: loading, securement, unloading and stowing matter as much as driving.
 
-**Current game: Build 1.10 — Career Contracts.** The browser version includes seventeen dispatches, six playable trucks, separate career and test modes, touch and keyboard controls, and local progress saves. Development is ongoing, with gameplay feedback from the owner's hands-on testing.
+**Current game: Build 1.11 — Urban Wrecker.** The browser version includes nineteen dispatches, seven playable trucks, separate career and test modes, touch and keyboard controls, and local progress saves. Development is ongoing, with gameplay feedback from the owner's hands-on testing.
 
 ## Career and dispatches
 
@@ -35,6 +35,8 @@ In career mode, the next contract appears after a successful dispatch. Buy its a
 | 15 | Flooded Underpass | Rollback Flatbed + Medium Wrecker | $1,200 per vehicle |
 | 16 | Low Bridge Box Truck | Heavy Rotator | $4,400 |
 | 17 | Trench Excavator | Heavy Rotator | $5,200 |
+| 18 | Back-Alley Shuttle | Urban Wrecker | $2,100 |
+| 19 | Parkade Pillar Run | Urban Wrecker | $2,600 |
 
 Interstate Semi Jackknife leaves a folded tractor-trailer across a closed highway. The fifth wheel holds under a light pull and releases once the units are winched apart. Upright both and park each one on a shoulder so the travel lanes are clear. Crossing the guardrail fails the call.
 
@@ -43,6 +45,8 @@ Bus in a Snowbank is a long school bus with its nose in the bank and its tail st
 Parking Garage Hang-Off is a car caught on an upper-deck parapet. The heavy rotator or the medium wrecker can raise the boom, lift the nose clear, and set the car down in the bay. The parapet stops a straight drag until the nose is up. Swinging the boom or the car into a column or a back-wall beam fails the call.
 
 Levels 4–7 now take place in a wooded ravine, a muddy lakeshore, a snowy freight terminal with ice, packed snow and cargo obstacles, and an elevated highway bridge over a river. Overturned vehicles now rest on their actual model envelope instead of a fixed height. The bridge has separate recovery bays for both casualties and an edge-failure rule. Old in-progress saves for redesigned dispatches restart the site while retaining career data.
+
+Back-Alley Shuttle and Parkade Pillar Run are two tight-access contracts assigned to the Urban Wrecker. The compact truck has a shorter wheelbase, quicker steering response and a lower governed speed than the standard wheel-lift truck. Both missions require careful wheel-lift towing through tight turns; marked bollard or column contacts can fail the dispatch. The parkade also has a slick painted turn.
 
 The quarry introduces tandem control: one winch per truck, switching operator tabs while the inactive cable holds its spool length. Both trucks can be driven independently and have their own parking brake and boom controls. Stop before switching; the inactive truck is parked automatically. Selecting an unrigged truck releases its brake for driving and switches to the chase camera. Connected or rigged trucks stay parked. Disconnect only the selected truck's cable before repositioning it. The medium has a fixed boom (raise/lower and telescope, no swing). Both trucks' positions and boom setups are saved. Both winches must take load before the exercise completes.
 
@@ -73,6 +77,10 @@ Direct dispatch links select that job in your local career. Use the main play li
 ### Light Wheel-Lift
 
 Lower the unloaded lift while stopped or creeping, align both front tires, park, close the L-arms, raise the axle and fit tire straps. Deliver to the depot, then park, remove straps, lower the lift and release the tires.
+
+### Urban Wrecker
+
+A compact, wheel-lift-only truck with a shorter wheelbase and more steering lock at low speed. Its lower speed ceiling and reduced drive torque reward precise positioning rather than rushing. Use it for the alley and parkade contracts; avoid the marked clearance hazards.
 
 ### Rollback Flatbed
 
@@ -125,6 +133,6 @@ npm run build
 npm run preview
 ```
 
-The automated suite covers recovery rules, saves, cable forces, rollback hydraulics and clearance, steering, stability and model geometry. Build .77 passed 103 automated tests; visual gameplay and device performance continue to be refined through hands-on testing.
+The automated suite covers recovery rules, saves, cable forces, rollback hydraulics and clearance, steering profiles, stability, model geometry, and specialist dispatches. The automated test suite passes, and the production build completes successfully.
 
 See [engine and physics notes](Docs/ENGINE_AND_PHYSICS.md) for additional development context.

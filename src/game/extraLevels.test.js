@@ -58,14 +58,15 @@ test('trench: the excavator sinks inside the trench and comes level on the ramp'
  assert.equal(uprightFraction(TRENCH_START_ROLL),0);assert.equal(uprightFraction(0),1);
  assert.ok(isUpright(.1));assert.ok(!isUpright(1.2));
 });
-test('registry appends the four levels after whatever jobs already exist',()=>{
+test('registry appends all extra levels after whatever jobs already exist',()=>{
  const jobs=Array.from({length:13},(_,i)=>({name:'Dispatch '+(i+1)}));
  registerExtraLevels(jobs);registerExtraLevels(jobs);
  assert.equal(jobs.length,13+EXTRA_LEVELS.length,'registering twice must not duplicate');
- assert.deepEqual(jobs.slice(13).map(j=>j.name),['Night Repo Grab','Flooded Underpass','Low Bridge Box Truck','Trench Excavator']);
+ assert.deepEqual(jobs.slice(13).map(j=>j.name),['Night Repo Grab','Flooded Underpass','Low Bridge Box Truck','Trench Excavator','Back-Alley Shuttle','Parkade Pillar Run']);
  assert.equal(extraLevelAt(12),null);assert.equal(extraLevelAt(13).job.name,'Night Repo Grab');
- assert.equal(extraSiteConfig(0),null);assert.equal(extraSiteConfig(16).kind,'trench');assert.equal(extraSiteConfig(17),null);
- assert.deepEqual(jobs.slice(13).map(j=>j.kind),['tow','flatbed','heavy','heavy']);
+ assert.equal(extraSiteConfig(0),null);assert.equal(extraSiteConfig(16).kind,'trench');
+ assert.equal(extraSiteConfig(17).kind,'urban_alley');assert.equal(extraSiteConfig(18).kind,'urban_parkade');assert.equal(extraSiteConfig(19),null);
+ assert.deepEqual(jobs.slice(13).map(j=>j.kind),['tow','flatbed','heavy','heavy','tow','tow']);
 });
 
 test('Flooded Underpass restores the active car for its dispatch only',()=>{

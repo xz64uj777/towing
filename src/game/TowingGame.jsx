@@ -37,6 +37,7 @@ const frontWinchHead=truck=>V(truck.pos.x+4.43*Math.sin(truck.yaw),truck.pos.y+1
 const hasFrontCable=truck=>Boolean(truck?.frontWinch&&truck.frontWinch.anchor>=0);
 const FLEET=[
 {id:'light',name:'Light Wheel-Lift',price:0,color:0xd34b32,tools:['lift']},
+{id:'urban',name:'Urban Wrecker',price:620,color:0x168b86,tools:['lift']},
 {id:'flatbed',name:'Rollback Flatbed',price:400,color:0x2d78b2,tools:['bed','winch']},
 {id:'medium',name:'Medium Wrecker',price:700,color:0xe0a52c,tools:['lift','boom','winch']},
 {id:'rotator',name:'Heavy Rotator',price:1100,color:0x5e68b0,tools:['boom','winch','riggers']},
@@ -87,10 +88,10 @@ const towingYaw=s=>s.pickYaw+(s.tankTowReverse?Math.PI:0);
 const drivingKeys={w:['throttle',1],arrowup:['throttle',1],s:['throttle',-.55],arrowdown:['throttle',-.55],
  a:['steer',-1],arrowleft:['steer',-1],d:['steer',1],arrowright:['steer',1],' ':['brake',1]};
 
-const liftPitch=s=>s.type.id==='light'?.55-.65*s.liftHeight:.35-.36*s.liftHeight;
-const liftReach=s=>s.type.id==='light'?1.72:2.85+s.liftExtension;
+const liftPitch=s=>(s.type.id==='light'||s.type.id==='urban')?.55-.65*s.liftHeight:.35-.36*s.liftHeight;
+const liftReach=s=>(s.type.id==='light'||s.type.id==='urban')?1.72:2.85+s.liftExtension;
 const truckCameraZoom=type=>type.id==='offroad'||type.id==='hercules'?20:13;
-const liftBase=s=>s.type.id==='offroad'?3.55:2.4;
+const liftBase=s=>s.type.id==='offroad'?3.55:s.type.id==='urban'?2.25:2.4;
 const liftHitchDistance=s=>liftBase(s)+Math.cos(liftPitch(s))*liftReach(s);
 const inRecoveryBay=(s,job)=>job.kind==='woodland'
  ?siteGoalReached(woodlandSite.goals[0],s.pickPos,0)
@@ -172,7 +173,7 @@ function makeVehicle(scene,{name,color,pos,scale=1,kind='pickup'}) {
   const tracks=tracked?addTrackedBody(THREE,body,kind==='abrams'):null;
   const towMounts=tracked?trackedTowMounts(THREE,body,kind==='abrams',HERCULES_PINTLE,ABRAMS_TOW_LUG):null;
   if(tracks)moveTracks(THREE,tracks,0,0,0);
-  const offroad=kind==='offroad';
+  const offroad=kind==='offroad',urban=kind==='urban';
   if(offroad)addOffroadBody(THREE,body,color);
   else if(!tracked){
     addIntegratedChassis(THREE,body,{kind,scale,color,railsOnly:true});
@@ -180,8 +181,8 @@ function makeVehicle(scene,{name,color,pos,scale=1,kind='pickup'}) {
     else addFleetBody(THREE,body,{kind,scale,color});
   }
   const wheels=[],tireBands=[],tireMap=surfaceMap(THREE,16,1,65,'tire');
-  const axlePositions=offroad?[-2.75,-1.27,1.33,2.80]:[-1.55,1.55];
-  const wheelOffsets=offroad?[-1.26,1.26]:[-1.06,1.06];
+  const axlePositions=offroad?[-2.75,-1.27,1.33,2.80]:urban?[-1.36,1.36]:[-1.55,1.55];
+  const wheelOffsets=offroad?[-1.26,1.26]:urban?[-.96,.96]:[-1.06,1.06];
   for(const z of axlePositions)for(const x of wheelOffsets){
     const profile=[[.19,-.16],[.35,-.16],[.43,-.145],[.475,-.10],[.48,-.055],[.48,.055],[.475,.10],[.43,.145],[.35,.16],[.19,.16],[.19,-.16]].map(([r,y])=>new THREE.Vector2(r*scale,y*scale));
     const tire=new THREE.Mesh(new THREE.LatheGeometry(profile,28),new THREE.MeshStandardMaterial({color:0x27292a,roughness:.94,map:tireMap}));
@@ -237,7 +238,7 @@ function makeVehicle(scene,{name,color,pos,scale=1,kind='pickup'}) {
       for(const part of [arm,foot,jack])part.visible=false;
       outriggers.push(arm,foot,jack);supportPads.push({arm,foot,jack,pad});
     }
-    const liftZ=offroad?3.55:2.4;
+    const liftZ=offroad?3.55:kind==='urban'?2.25:2.4;
     box(body,'underlift hinge housing',[.85,.49,.7],[0,1.12,liftZ-.03],0x252f35);
     underliftPivot=new THREE.Group();underliftPivot.name='underlift raise-lower hinge';underliftPivot.position.set(0,1.18,liftZ);body.add(underliftPivot);
     box(underliftPivot,'underlift outer stinger',[.57,.32,2.53],[0,0,1.23],0x303a43,{metalness:.45});
@@ -416,13 +417,13 @@ export default function TowingGame(){
    if(type.id==='flatbed'){
      for(const wheel of truck.userData.wheels)if(wheel.position.z>0)wheel.position.z=3.65;
    }
-  truck.userData.recoveryStructure.visible=tools.includes('boom');truck.userData.underliftPivot.visible=tools.includes('lift');for(const part of truck.userData.outriggers)part.visible=false;if(type.id==='light'){const outer=truck.userData.underliftPivot.getObjectByName('underlift outer stinger');outer.scale.z=.60;outer.position.z=.71;truck.userData.underliftInner.visible=false;}for(const o of truck.userData.body.children){if(o.name.startsWith('light-duty'))o.visible=type.id==='light';if(o.name.startsWith('outrigger'))o.visible=false;if(o.name==='underlift hinge housing')o.visible=tools.includes('lift');}
+  truck.userData.recoveryStructure.visible=tools.includes('boom');truck.userData.underliftPivot.visible=tools.includes('lift');for(const part of truck.userData.outriggers)part.visible=false;if(type.id==='light'||type.id==='urban'){const outer=truck.userData.underliftPivot.getObjectByName('underlift outer stinger');outer.scale.z=type.id==='urban'?.55:.60;outer.position.z=type.id==='urban'?.66:.71;truck.userData.underliftInner.visible=false;}for(const o of truck.userData.body.children){if(o.name.startsWith('light-duty'))o.visible=type.id==='light';if(o.name.startsWith('outrigger'))o.visible=false;if(o.name==='underlift hinge housing')o.visible=tools.includes('lift');}
   const firstJob=JOBS[careerRef.current.job%JOBS.length];
   const tandemHelper=levelIndex===TANDEM_SITE_INDEX&&type.id==='rotator'?makeVehicle(scene,{name:'wrecker',kind:'medium',color:0xe0a52c,pos:V(TANDEM_HELPER.x,.04,TANDEM_HELPER.z)}):null;
   if(tandemHelper){tandemHelper.name='tandem support wrecker B';tandemHelper.rotation.y=-TANDEM_HELPER.yaw;const e=tandemHelper.userData;e.bed.visible=false;e.underliftPivot.visible=false;e.recoveryStructure.visible=true;e.boomTilt.rotation.x=-.40;tandemHelper.updateWorldMatrix(true,true);}
   const pickup=makeVehicle(scene,{name:'pickup',kind:firstJob.vehicle??(firstJob.kind==='flatbed'?'suv':firstJob.boxTruck?'delivery':'pickup'),color:firstJob.color??(firstJob.kind==='flatbed'?0xb8c6ce:firstJob.kind==='recovery'||firstJob.kind==='woodland'?0x8f4534:0x315c83),pos:V(firstJob.x,levelFour?terrainHeight(firstJob.x,firstJob.z):0,firstJob.z),scale:firstJob.scale??(firstJob.kind==='recovery'||firstJob.kind==='woodland'?1.06:firstJob.boxTruck?1.15:.92)});
   // Job-specific vehicles and recovery scenes, rather than reusing the same pickup.
-  if(firstJob.kind==='tow'){
+  if(firstJob.kind==='tow'&&!site?.kind?.startsWith('urban_')){
     // Parking lot with marked stalls, a sidewalk, and a tow-away sign.
     const lot=box(scene,'parking lot',[16,.08,17],[4,-.08,-19],0x3e4448);lot.receiveShadow=true;
     for(let i=-2;i<=2;i++)box(scene,'parking space line',[.10,.015,6],[i*2.7+4,.015,-18],0xe9e2ca);
@@ -564,8 +565,8 @@ export default function TowingGame(){
     // Ordinary driving and grounded winching have no unconstrained vertical velocity.
     s.vel.y=0;
     if(isDitchPull(s)){s.pickVel.y=0;s.pickPos.y=ditchContactPose(s.pickPos.x,s.pickPos.z,s.pickYaw,s.pickup.userData.scale).height;}
-     const speed=s.vel.dot(forward),creeping=s.type.id==='flatbed'&&creepReady(s),heavy=s.type.id==='rotator';
-    s.steerAngle=creeping?0:steeringStep(s.steerAngle,s.steer,settingsRef.current.steering,speed,h,heavy);
+     const speed=s.vel.dot(forward),creeping=s.type.id==='flatbed'&&creepReady(s),heavy=s.type.id==='rotator',urban=s.type.id==='urban';
+    s.steerAngle=creeping?0:steeringStep(s.steerAngle,s.steer,settingsRef.current.steering,speed,h,heavy,urban);
     const steerAngle=s.steerAngle;s.truck.userData.body.rotation.y=0;
     const tracked=s.type.id==='hercules';
     if(tracked){
@@ -585,7 +586,7 @@ export default function TowingGame(){
     }
     if(tracked)s.sandSink=clamp(s.sandSink+h*((truckSurface.sand??0)*Math.abs(s.throttle)*.28-.16),0,.38);
     const traction=s.woodlandBogged?0:Math.min(1,truckSurface.traction*(offroad?1.32:1));
-    const engine=(heavy?3.15:offroad?4.7:5.8)+careerRef.current.engine*(heavy?.55:1.2);
+    const engine=(heavy?3.15:offroad?4.7:urban?4.9:5.8)+careerRef.current.engine*(heavy?.55:urban?.82:1.2);
     const nextSpeed=parked||s.brake?brakeStep(speed,18,h):creeping?(s.throttle>0?speed+2.4*h:brakeStep(speed,4,h)):speed+(s.throttle*engine*traction*(tracked?(s.loaded?.62:1)*(1-s.sandSink):1)-speed*(tracked&&s.loaded?.48:.22))*h;
     const accel=h>0?(nextSpeed-speed)/h:0;
     s.vel.addScaledVector(forward,nextSpeed-speed);
@@ -593,8 +594,8 @@ export default function TowingGame(){
       s.vel.x+=hill.x*h;s.vel.z+=hill.z*h;}
     const side=s.vel.dot(right);s.vel.addScaledVector(right,-side*(1-Math.exp(-12.5*truckSurface.lateralGrip*h)));
     s.vel.multiplyScalar(Math.pow(.985,h*60)*Math.exp(-Math.max(0,truckSurface.drag-.36)*.50*h));
-    const wheelbase=heavy?3.1:s.type.id==='flatbed'?5.20:offroad?4.3:2.9;
-    const yawRate=parked?0:tracked?trackMotion(s.throttle,s.steer,speed,traction).yaw:clamp((s.vel.dot(forward)/wheelbase)*Math.tan(steerAngle)*truckSurface.traction,heavy?-.95:-1.55,heavy?.95:1.55);s.yaw+=yawRate*h;
+    const wheelbase=heavy?3.1:s.type.id==='flatbed'?5.20:offroad?4.3:urban?2.35:2.9;
+    const yawRate=parked?0:tracked?trackMotion(s.throttle,s.steer,speed,traction).yaw:clamp((s.vel.dot(forward)/wheelbase)*Math.tan(steerAngle)*truckSurface.traction,heavy?-.95:urban?-1.75:-1.55,heavy?.95:urban?1.75:1.55);s.yaw+=yawRate*h;
     // Rotate about the rear axle (or rear bogie center), not the body origin.
     // Keep existing surface-dependent slip; the pivot offset is kinematic.
     if(!tracked&&!parked&&Math.abs(yawRate)>1e-8){
@@ -637,7 +638,7 @@ export default function TowingGame(){
     }else if(s.woodlandBogged){
       s.vel.x=stopWinchCoast(s.vel.x,h);s.vel.z=stopWinchCoast(s.vel.z,h);
     }
-    const max=hasFrontCable(s)?FRONT_WINCH_CRAWL:tracked?(s.loaded?3.6:7):offroad?11:heavy?15:20;
+    const max=hasFrontCable(s)?FRONT_WINCH_CRAWL:tracked?(s.loaded?3.6:7):offroad?11:heavy?15:urban?14:20;
     const sp=s.vel.length();if(sp>max)s.vel.setLength(max);
     if(creeping){
       const advance=parked||s.brake||s.throttle<=0?0:clamp(s.vel.dot(forward),0,ROLLBACK_CREEP_SPEED);
@@ -646,7 +647,7 @@ export default function TowingGame(){
       if(advance>0&&local.z<d.centerZ&&rollbackBedContact(d,local.x,local.z+advance*h,angle,scale)>1e-6){s.vel.set(0,0,0);recordBedContact(s,setNotice);}
     }
     s.pos.addScaledVector(s.vel,h);
-    if(site){constrainSiteTruck(levelIndex,s.pos,s.vel);for(const o of terrainScene.obstacles){const dx=s.pos.x-o.x,dz=s.pos.z-o.z,d=Math.hypot(dx,dz),r=o.r+1.4;if(d>.001&&d<r){s.pos.x+=dx/d*(r-d);s.pos.z+=dz/d*(r-d);s.vel.multiplyScalar(.25);}}}
+    if(site){constrainSiteTruck(levelIndex,s.pos,s.vel);for(const o of terrainScene.obstacles){const dx=s.pos.x-o.x,dz=s.pos.z-o.z,d=Math.hypot(dx,dz),r=o.r+1.4;if(d>.001&&d<r){ext?.obstacleContact?.(s,o);s.pos.x+=dx/d*(r-d);s.pos.z+=dz/d*(r-d);s.vel.multiplyScalar(.25);}}}
     if(levelIndex===3&&s.pos.x < -4.02&&s.pos.z < -40&&s.pos.z > -98&&!(s.pos.z>=-68&&s.pos.z<=-58)){
       // Roadside steel barrier stops the truck except at the broken crash gap.
       s.pos.x=-4.02;s.vel.x=Math.max(0,s.vel.x)*.13;
@@ -1778,7 +1779,7 @@ export default function TowingGame(){
  </>;
  return <main className={'game-shell'+(menuOpen?' menu-active':'')+(cameraPanelOpen?' camera-active':'')}><div className={'scene'+(placingAnchor?' anchor-placement-scene':'')} ref={mount}/>
    {placingAnchor&&<div className="anchor-placement-hint" role="status"><b>{s?.customHookPlacement!==null?'SELECT CUSTOM HOOK':'PLACE GROUND ANCHOR'}</b><span>{s?.customHookPlacement!==null?'Tap a frame edge or bumper on the recovery vehicle.':'Tap a tree trunk or a clear spot to rig a temporary anchor.'}</span><button type="button" onClick={s?.customHookPlacement!==null?cancelCustomHook:cancelAnchorPlacement}>CANCEL PLACEMENT</button></div>}
-  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):(career.mode===CAREER_MODE?'CAREER MODE':'TEST MODE')+' • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.10 • CAREER CONTRACTS</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
+  <header className="topbar"><div><strong>TOWING & RECOVERY</strong><small>{s?.tandemHelper?'TRUCK '+(activeRecoveryLine===0?'A • ROTATOR':'B • MEDIUM')+' • '+(controlledTruck(s).parkingBrake?'PARKED':'DRIVE READY'):(career.mode===CAREER_MODE?'CAREER MODE':'TEST MODE')+' • '+career.selected.toUpperCase()+' TRUCK'}</small><small style={{display:"block",fontWeight:800,color:"#ffe07a",letterSpacing:".04em"}}>BUILD 1.11 • URBAN WRECKER</small></div><div className="speed"><b>{hud.speed.toFixed(0)}</b><span>KM/H</span></div></header>
   <div className={'game-minimap '+(mapOpen?'map-expanded':'map-collapsed')} style={{position:'absolute',left:12,bottom:195,zIndex:9,width:mapOpen?146:106,height:mapOpen?166:36,pointerEvents:'auto',border:'2px solid #f3c851',borderRadius:12,background:'rgba(9,20,30,.88)',color:'#fff',boxShadow:'0 3px 14px #0008',padding:6,boxSizing:'border-box'}}>
    <button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(v=>!v)} style={{fontSize:11,fontWeight:800,width:'100%',background:'transparent',border:0,color:'white'}}>{mapOpen?'MAP −':'MAP +'}</button>
    {mapOpen&&<svg viewBox="0 0 140 140" width="132" height="132" aria-label="Map of recovery vehicles and destination">

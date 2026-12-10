@@ -65,6 +65,7 @@ export function siteGravity(i,x,z,strength=1){
  const s=siteSlope(i,x,z),d=1+s.x*s.x+s.z*s.z;return {x:-9.81*strength*s.x/d,z:-9.81*strength*s.z/d};
 }
 export function siteSurface(i,x,z){
+ const extra=extraSiteConfig(i)?.surface;if(extra)return extra(x,z);
  const late=lateByIndex(i);if(late?.surface)return late.surface(x,z);
  if(i===DESERT_INDEX)return desertSurface(x,z);
  if(i===5){

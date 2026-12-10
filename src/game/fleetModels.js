@@ -10,9 +10,10 @@ const box=(T,p,n,d,v,m)=>mesh(T,p,n,new T.BoxGeometry(...d),m,v);
 function pane(T,p,n,points,m){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points.flat(),3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();return mesh(T,p,n,g,m);
 }
-export const VEHICLE_MODEL_KINDS=Object.freeze(['light','medium','flatbed','pickup','suv','delivery']);
+export const VEHICLE_MODEL_KINDS=Object.freeze(['light','urban','medium','flatbed','pickup','suv','delivery']);
 const profiles={
  light:{hood:1.89,roof:2.43,front:-3.20,wind:-2.11,roofFront:-1.49,roofRear:-.52,cabEnd:-.18,width:.96},
+ urban:{hood:1.78,roof:2.22,front:-3.03,wind:-1.98,roofFront:-1.41,roofRear:-.58,cabEnd:-.18,width:.87},
  medium:{hood:2.02,roof:2.64,front:-3.20,wind:-2.11,roofFront:-1.66,roofRear:-.51,cabEnd:-.18,width:1.01},
  flatbed:{hood:1.91,roof:2.57,front:-3.20,wind:-2.10,roofFront:-1.58,roofRear:-.51,cabEnd:-.20,width:.99},
  pickup:{hood:1.79,roof:2.36,front:-3.20,wind:-2.10,roofFront:-1.49,roofRear:-.49,cabEnd:-.12,width:.97},
@@ -49,7 +50,7 @@ function archShell(T,parent,{side,z0,z1,axle,scale,top,inner,outer,paint,trim,na
 export function addFleetBody(T,body,{kind,scale=1,color=0x446688}){
  const p=profiles[kind];if(!p)throw new Error('Unknown fleet model '+kind);
  const root=new T.Group();root.name='dedicated '+kind+' body';body.add(root);
- const S=scale,flat=kind==='flatbed',tow=kind==='light'||kind==='medium',commercial=tow||flat||kind==='delivery',suv=kind==='suv';
+ const S=scale,flat=kind==='flatbed',tow=kind==='light'||kind==='urban'||kind==='medium',commercial=tow||flat||kind==='delivery',suv=kind==='suv';
  const paint=material(T,color,.37,.25),trim=material(T,0x262d31,.83,.1),steel=material(T,0xa7b0b4,.36,.67),rubber=material(T,0x181e21,.93,.05),glass=material(T,0x2e4d5b,.17,.35),seal=material(T,0x182125,.82,.07);
  glass.side=seal.side=T.DoubleSide;
  const amber=material(T,0xe8a02d,.25,.13),red=material(T,0xa8292e,.26,.12),white=material(T,0xe8e9db,.21,.16);
@@ -64,9 +65,9 @@ export function addFleetBody(T,body,{kind,scale=1,color=0x446688}){
  const ws=[[ -.86,h+.045,p.wind-.016],[.86,h+.045,p.wind-.016],[.80,r-.045,p.roofFront-.018],[-.80,r-.045,p.roofFront-.018]];
  P('bonded windshield surround',ws,seal);
  P('laminated windshield',ws.map(([x,y,z])=>[x*.90,y*.94+(h+r)*.03,z-.024]),glass);
- const outer=Math.min(1.26,1.06+.16*S+.026),inner=.86*S;
+ const outer=kind==='urban'?1.16:Math.min(1.26,1.06+.16*S+.026),inner=kind==='urban'?.78*S:.86*S;
  const frontTop=Math.max(1.34*S,.62*S+.62*S+.10);
- const rearAxle=flat?3.65:1.55;
+ const frontAxle=kind==='urban'?-1.36:-1.55,rearAxle=flat?3.65:kind==='urban'?1.36:1.55;
  for(const side of [-1,1]){
   const paneX=y=>side*(w-(w-.80)*Math.max(0,Math.min(1,(y-h)/(r-h)))+.025);
   const y0=h+.085,y1=r-.135;
@@ -76,9 +77,10 @@ export function addFleetBody(T,body,{kind,scale=1,color=0x446688}){
   window('rear side window',split+.055,p.roofRear-.07);
   B('front door handle',[.042,.055,.19],[side*(w+.018),h-.16,split-.12],steel);
   B('door shut line',[.019,.34,.021],[side*(w+.019),h-.29,split],trim);
+  if(kind==='urban')B('urban high-visibility door stripe',[.035,.13,.82],[side*(w+.03),h-.48,split-.12],amber);
   B('mirror arm',[.22,.06,.10],[side*(w+.10),h+.10,p.wind+.16],trim);
   B('door mirror',[.14,commercial?.28:.16,.20],[side*(w+.20),h+.12,p.wind+.16],trim);
-  archShell(T,root,{side,z0:-2.95*S,z1:.06*S,axle:-1.55,scale:S,top:frontTop,inner,outer,paint,trim:rubber,name:'integrated front wheel housing'});
+  archShell(T,root,{side,z0:-2.95*S,z1:.06*S,axle:frontAxle,scale:S,top:frontTop,inner,outer,paint,trim:rubber,name:'integrated front wheel housing'});
   if(flat){
    // Carrier mudguards end below the stowed deck surface and are fixed
    // to the chassis, not the moving deck or its tie-down points.
