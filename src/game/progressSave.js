@@ -15,6 +15,7 @@ export function captureRecoverySave(career,s){
  tandemSelected:s.tandemHelper?s.tandemSelected:null,
  helper:s.helperState?{pos:vec(s.helperState.pos),yaw:s.helperState.yaw,parkingBrake:s.helperState.parkingBrake,boomAngle:s.helperState.boomAngle,boomExtension:s.helperState.boomExtension}:null,
  career:{...career,job:s.jobIndex,selected:s.type.id},
+ specialist:s.ext?.snapshot?.()??null,
  truck:{pos:vec(s.pos),yaw:s.yaw},
  vehicle:{pos:vec(s.pickPos),yaw:s.pickYaw,roll:s.pickRoll},
  secondary:{pos:vec(s.secondary.pos),yaw:s.secondary.yaw,roll:s.secondary.roll,active:s.secondary.active},
@@ -33,7 +34,7 @@ export function parseRecoverySave(raw,jobCount){
   const s=typeof raw==='string'?JSON.parse(raw):raw;
   if(!s||s.version!==1||!Number.isInteger(s.jobIndex)||s.jobIndex<0||s.jobIndex>99999||
   !Number.isInteger(jobCount)||jobCount<1||!s.career||
-  !['light','flatbed','medium','rotator','offroad','hercules'].includes(s.career.selected)||
+  !['light','urban','flatbed','medium','rotator','offroad','hercules'].includes(s.career.selected)||
   !s.truck||!validVec(s.truck.pos)||!validNum(s.truck.yaw)||
   !s.vehicle||!validVec(s.vehicle.pos)||!validNum(s.vehicle.yaw)||!validNum(s.vehicle.roll)||
   !s.secondary||!validVec(s.secondary.pos)||!validNum(s.secondary.yaw)||!validNum(s.secondary.roll)||
@@ -59,6 +60,7 @@ export function restoreRecoverySave(s,saved,V){
  s.secondary.active=!!saved.secondary.active;s.secondary.mesh.visible=s.secondary.active;
  for(const [key,value] of Object.entries(saved.equipment))if(key in s&&key!=='late')s[key]=value;
  if(s.late&&saved.equipment.late)Object.assign(s.late,structuredClone(saved.equipment.late));
+ s.ext?.restore?.(saved.specialist);
  if(s.type.id==='hercules'){
   s.tankTrackReady=!!s.loaded||saved.equipment.tankTrackReady===true;
   s.tankTowReverse=saved.equipment.tankTowReverse===true;
