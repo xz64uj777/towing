@@ -25,3 +25,11 @@ test('specialist dispatches append after existing extra levels and parkade turn 
  assert.ok(parkadeRecoveryLevel.site.surface(-6,-8).lateralGrip<parkadeRecoveryLevel.site.surface(0,15).lateralGrip);
  assert.ok(urbanAlleyLevel.site.surface(14,-30).traction>.85);
 });
+
+import {footprintContact} from './urbanClearanceRuntime.js';
+test('urban clearance detects vehicle corners, rotated noses and misses',()=>{
+ const pos={x:0,z:0};
+ assert.equal(footprintContact(pos,0,1,2,{x:.9,z:2.15,r:.25}),true);
+ assert.equal(footprintContact(pos,0,1,2,{x:1.6,z:0,r:.25}),false);
+ assert.equal(footprintContact(pos,Math.PI/2,1,2,{x:2.15,z:0,r:.25}),true);
+});
