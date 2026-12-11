@@ -26,7 +26,8 @@ function buildSite(T,scene){
   for(const dx of [-w/2+.7,w/2-.7])box('fluorescent service light',[.55,.07,.12],[x+dx,2.90,z],white);
  }
  // Perimeter walls keep the concrete levels visually legible.
- box('north garage wall',[34,4,.45],[-5,2,-35],concrete);
+ box('north garage wall west',[5.2,4,.45],[-19.4,2,-35],concrete);
+ box('north garage wall east',[21.2,4,.45],[1.4,2,-35],concrete);
  box('west garage wall',[.45,4,42],[-19.5,2,-22],concrete);
  box('east garage wall',[.45,4,42],[7.5,2,-22],concrete);
  // Support columns; their close placement makes the two turns a clearance test.
@@ -42,12 +43,16 @@ function buildSite(T,scene){
   obstacles.push({x,z,r:.38,hazard:false,label:'parking wall'});
  }
  // Direction arrows and a small marked depot.
- for(const [x,z,a] of [[0,5,0],[-6,-8,-Math.PI/2],[-13,-20,0],[-13,-37,0]]){
-  const arrow=flat('one-way floor arrow',[.22,.018,2.2],[x,.065,z],white);arrow.rotation.y=a;
+ for(const [x,z,a] of [[0,5,0],[-6,-8,Math.PI/2],[-13,-20,0],[-13,-37,0]]){
+  const arrow=new T.Group();arrow.position.set(x,.085,z);arrow.rotation.y=a;scene.add(arrow);
+  box('one-way arrow shaft',[.18,.016,1.5],[0,0,.25],white,arrow);
+  for(const side of [-1,1]){const head=box('one-way arrow head',[.16,.016,.8],[side*.25,0,-.67],white,arrow);head.rotation.y=-side*.72;}
  }
  flat('depot bay line left',[.12,.018,8],[-3,.06,23],yellow);flat('depot bay line right',[.12,.018,8],[3,.06,23],yellow);
+ for(const z of [19,27])flat('depot bay end line',[6,.018,.12],[0,.06,z],yellow);
+ for(const [x,z] of columns){box('column black toe guard',[.70,.15,.70],[x,.12,z],0x343b40);}
  // Painted slip patch at the first turn.
- const slick=box('slick painted turn patch',[8,.018,6],[-6,.072,-8],oil);slick.castShadow=false;
+ const slick=make('slick painted turn patch',new T.CircleGeometry(5.2,48),oil,-6,.076,-8);slick.rotation.x=-Math.PI/2;slick.castShadow=false;
  for(const x of [-9.9,-2.1])for(const z of [-10.6,-5.4])box('painted patch warning line',[.10,.02,1.0],[x,.085,z],yellow);
  return {ground,obstacles};
 }
