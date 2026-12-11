@@ -7,6 +7,7 @@ import {roofOverlap,isWedged,deflateStep,wedgeStep,BRIDGE_WEDGE_Z,BRIDGE_SLACK,B
 import {trenchDepth,uprightFraction,isUpright,TRENCH_DEPTH,TRENCH_START_ROLL} from './levelTrenchExcavator.js';
 import {registerExtraLevels,extraLevelAt,extraSiteConfig,prepareExtraSite,EXTRA_LEVELS} from './extraLevels.js';
 import {siteHeight,siteSurface,siteSlope,siteGravity,createDispatchSite} from './dispatchSites.js';
+import {lunarStormIntensityAt,lunarWinchLoad,setLunarStormIntensity} from './levelLunarRecovery.js';
 
 test('night repo: quiet driving calms the owner, speeding near the house raises the alert',()=>{
  assert.ok(nightNoiseRate({speed:1,throttle:.2,hydraulic:false,distanceToHouse:10})<0);
@@ -89,6 +90,22 @@ test('Lunar Rover Recovery is appended at dispatch 20 with lunar terrain and a c
  assert.ok(scene.getObjectByName('disabled lunar rover at pickup'));
  scene.traverse(o=>{if(o.geometry)assert.ok(o.geometry.attributes.position.array.every(Number.isFinite),o.name);});
  assert.ok(site.obstacles.every(o=>Math.hypot(o.x,o.z-23)>o.r+1.6),'rocks stay clear of the depot goal');
+});
+
+test('Lunar Rover Recovery adds cable-strain feedback and timed dust that only affects lunar traction',()=>{
+ assert.equal(lunarStormIntensityAt(8),0,'mission starts with a clear window');
+ assert.equal(lunarStormIntensityAt(19),1,'storm reaches full intensity');
+ assert.equal(lunarStormIntensityAt(31),1,'storm has a sustained peak');
+ assert.equal(lunarStormIntensityAt(44),0,'storm clears');
+ assert.deepEqual(lunarWinchLoad(42),{percent:42,level:'NOMINAL'});
+ assert.deepEqual(lunarWinchLoad(72),{percent:72,level:'CAUTION'});
+ assert.deepEqual(lunarWinchLoad(92),{percent:92,level:'OVERLOAD'});
+ try{
+  setLunarStormIntensity(0);const clear=siteSurface(19,0,-20),clearEarth=siteSurface(7,0,0);
+  setLunarStormIntensity(1);const storm=siteSurface(19,0,-20),stormEarth=siteSurface(7,0,0);
+  assert.ok(storm.traction<clear.traction&&storm.drag>clear.drag,'peak dust reduces lunar grip and increases rolling resistance');
+  assert.deepEqual(stormEarth,clearEarth,'other dispatch traction remains unchanged');
+ }finally{setLunarStormIntensity(0);}
 });
 
 test('Flooded Underpass restores the active car for its dispatch only',()=>{

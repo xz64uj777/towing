@@ -50,7 +50,7 @@ export function createLevelHud(host){
   track.style.cssText='flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden';
   fill.style.cssText='height:100%;width:0;background:'+color+';transition:width .15s';
   track.appendChild(fill);row.append(text,track);bars.appendChild(row);
-  return {set(fraction,note=''){fill.style.width=(clamp(fraction,0,1)*100).toFixed(0)+'%';text.textContent=label+(note?' • '+note:'');}};
+  return {set(fraction,note='',nextColor){fill.style.width=(clamp(fraction,0,1)*100).toFixed(0)+'%';if(nextColor)fill.style.background=nextColor;text.textContent=label+(note?' • '+note:'');}};
  };
  const button=(label,onClick)=>{
   const b=document.createElement('button');b.type='button';b.textContent=label;

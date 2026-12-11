@@ -1,7 +1,21 @@
-import {kit} from './levelKit.js';
+import {kit,createLevelHud} from './levelKit.js';
 import {createUrbanClearanceRuntime} from './urbanClearanceRuntime.js';
 
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+const STORM_CYCLE=48;
+export function lunarStormIntensityAt(seconds){
+ const t=((seconds%STORM_CYCLE)+STORM_CYCLE)%STORM_CYCLE;
+ if(t<14||t>=42)return 0;
+ if(t<19)return (t-14)/5;
+ if(t<37)return 1;
+ return 1-(t-37)/5;
+}
+export function lunarWinchLoad(strain){
+ const percent=Math.max(0,Number.isFinite(strain)?strain:0);
+ return {percent,level:percent>=85?'OVERLOAD':percent>=60?'CAUTION':'NOMINAL'};
+}
+let stormIntensity=0;
+export function setLunarStormIntensity(value){stormIntensity=Math.max(0,Math.min(1,Number(value)||0));}
 const craters=[[-11,-17,5.2,1.35],[10,-28,6.4,1.65],[-13,-43,5.8,1.25],[11,-51,7.2,1.8],[1,-7,4.4,.85]];
 const height=(x,z)=>{
  // Keep the marked recovery corridor gently rolling; bowl-shaped craters sit off-route.
@@ -13,8 +27,8 @@ const height=(x,z)=>{
 const surface=(x,z)=>{
  const route=Math.abs(x)<4.7&&z<5&&z>-54;
  return route
-  ?{name:'COMPACTED REGOLITH',traction:.61,lateralGrip:.56,drag:.94,depth:0}
-  :{name:'LOOSE REGOLITH',traction:.43,lateralGrip:.39,drag:1.48,depth:0};
+  ?{name:'COMPACTED REGOLITH',traction:.61*(1-.24*stormIntensity),lateralGrip:.56*(1-.28*stormIntensity),drag:.94*(1+.18*stormIntensity),depth:0}
+  :{name:'LOOSE REGOLITH',traction:.43*(1-.24*stormIntensity),lateralGrip:.39*(1-.28*stormIntensity),drag:1.48*(1+.18*stormIntensity),depth:0};
 };
 const job={
  name:'Lunar Rover Recovery',x:2.2,z:-48,pay:3200,kind:'tow',truck:'urban',vehicle:'suv',weight:1.65,
@@ -87,6 +101,36 @@ function buildSite(T,scene){
 function createRuntime(T,scene,host,s,ctx){
  scene.background=new T.Color(0x10182b);scene.fog=new T.Fog(0x10182b,105,240);
  scene.traverse(o=>{if(o.isDirectionalLight)o.intensity=1.15;if(o.isHemisphereLight)o.intensity=1.35;});
- return createUrbanClearanceRuntime(host,ctx,{heading:'LUNAR ROVER RECOVERY',limit:3,objective:'Low gravity reduces slope pull; avoid rocks and crater rims, recover the rover, return to habitat.'});
+ const clearance=createUrbanClearanceRuntime(host,ctx,{heading:'LUNAR ROVER RECOVERY',limit:3,objective:'Low gravity reduces slope pull; avoid rocks and crater rims, recover the rover, return to habitat.'});
+ const hud=createLevelHud(host);hud.el.style.top='calc(164px + env(safe-area-inset-top))';
+ const tensionBar=hud.bar('REINFORCED LINE','#65d8bd'),stormBar=hud.bar('DUST STORM','#d7a84b');
+ // One batched particle draw keeps the blowing regolith inexpensive on mobile GPUs.
+ const count=320,positions=new Float32Array(count*3),speeds=new Float32Array(count);
+ for(let i=0;i<count;i++){
+  const seed=i+1;positions[i*3]=-34+((seed*37)%680)/10;positions[i*3+1]=.12+((seed*19)%590)/100;positions[i*3+2]=-62+((seed*53)%980)/10;speeds[i]=.7+((seed*29)%100)/100;
+ }
+ const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+ const material=new T.PointsMaterial({color:0xc9b89b,size:.24,transparent:true,opacity:.025,depthWrite:false,sizeAttenuation:true});
+ const dust=new T.Points(geometry,material);dust.name='lunar dust storm particles';scene.add(dust);
+ let elapsed=0;setLunarStormIntensity(0);
+ return {
+  ...clearance,
+  update(state,dt,obstacles=[]){
+   clearance.update(state,dt,obstacles);elapsed+=Math.max(0,dt||0);
+   const intensity=lunarStormIntensityAt(elapsed);setLunarStormIntensity(intensity);
+   const attr=geometry.attributes.position,array=attr.array;
+   const step=Math.max(0,dt||0);
+   for(let i=0;i<count;i++){
+    const j=i*3;array[j]+=step*(1.1+3.7*intensity)*speeds[i];array[j+2]+=step*(.35+1.3*intensity)*speeds[i];
+    if(array[j]>34)array[j]=-34;if(array[j+2]>36)array[j+2]=-62;
+   }
+   attr.needsUpdate=true;material.opacity=.025+.43*intensity;material.size=.24+.16*intensity;
+   const line=lunarWinchLoad(state.cableStrain),lineColor=line.level==='OVERLOAD'?'#f06352':line.level==='CAUTION'?'#e9bb53':'#65d8bd';
+   tensionBar.set(line.percent/100,`${line.percent.toFixed(0)}% · ${line.level}`,lineColor);
+   stormBar.set(intensity,intensity>=.8?'PEAK · LOW GRIP':intensity>.05?'BLOWING · SLOW DOWN':'CLEAR');hud.syncMenu();
+  },
+  reset(){clearance.reset();elapsed=0;setLunarStormIntensity(0);},
+  dispose(){clearance.dispose();hud.dispose();scene.remove(dust);geometry.dispose();material.dispose();setLunarStormIntensity(0);}
+ };
 }
 export const lunarRecoveryLevel={job,site,buildSite,createRuntime};
