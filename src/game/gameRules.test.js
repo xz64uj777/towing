@@ -1067,3 +1067,14 @@ test('stronger casualty side grip resists lateral pull without slowing straight 
  assert.ok(heavier.x<standard.x*.5);
  assert.equal(heavier.z,standard.z);
 });
+
+ test('Urban Wrecker checkpoints preserve specialist mission state',()=>{
+ const fixture=checkpointFixture();fixture.type.id='urban';
+ fixture.ext={snapshot:()=>({kind:'urban-clearance',strikes:1,failed:false})};
+ const saved=parseRecoverySave(JSON.stringify(captureRecoverySave({job:4},fixture)),7);
+ assert.ok(saved);assert.equal(saved.career.selected,'urban');
+ const fresh=checkpointFixture();fresh.type.id='urban';let received;
+ fresh.ext={restore:v=>{received=v;}};restoreRecoverySave(fresh,saved,checkpointVector);
+ assert.deepEqual(received,{kind:'urban-clearance',strikes:1,failed:false});
+ delete saved.specialist;restoreRecoverySave(fresh,saved,checkpointVector);assert.equal(received,undefined);
+ });
