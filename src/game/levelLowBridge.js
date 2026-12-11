@@ -95,6 +95,8 @@ function createRuntime(T,scene,host,s,ctx){
    tireBar.set(avg,Math.round(avg*100)+'%');damageBar.set(damage/100,Math.round(damage)+'%');
    hud.set('LOW BRIDGE BOX TRUCK',failed?['JOB FAILED - restart from MENU']:s.jobDone?['Truck is out. Job complete.']:wedged?['Wedged: roof '+Math.ceil(roofOverlap(tires)*100)+' cm too tall. Tap FL/FR/RL/RR or ALL to let air out.']:['Roof is clear. Pull the truck out to the green zone.']);
   },
+  snapshot(){return {kind:'lowbridge',tires:tires.map(v=>Math.round(v*1000)/1000),selected:[...selected],damage:Math.round(damage*10)/10,failed};},
+  restore(v){if(v?.kind!=='lowbridge')return;if(Array.isArray(v.tires)&&v.tires.length===4)tires=v.tires.map(n=>clamp(Number.isFinite(n)?n:0,0,1));if(Array.isArray(v.selected)&&v.selected.length===4)selected=v.selected.map(n=>n===true);damage=clamp(Number.isFinite(v.damage)?v.damage:0,0,100);failed=v.failed===true||damage>=100;freedNotified=!isWedged(tires);},
   interceptComplete(){return false;},
   reset(){
    tires=[0,0,0,0];selected=[false,false,false,false];damage=0;failed=false;freedNotified=false;
