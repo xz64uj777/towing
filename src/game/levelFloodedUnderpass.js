@@ -3,7 +3,7 @@
 // Car 2 is in the deep pond beside the road: use the MEDIUM WRECKER to winch it out onto dry road.
 // Each car reuses the game's normal rollback / wrecker job, one after another, so all the
 // existing equipment rules apply. The stage list below is the only new logic.
-import {kit,sceneryCar,createLevelHud,clamp} from './levelKit.js';
+import {kit,sceneryCar,createLevelHud,clamp,smooth} from './levelKit.js';
 import {waterNormalMap} from './visualQuality.js';
 
 export const FLOOD_STAGES=Object.freeze([
@@ -28,14 +28,31 @@ const job={
  get truck(){return floodStage().truck;},get vehicle(){return floodStage().vehicle;},
  get brief(){return 'Three stalled cars in the flood. Rollback for the two on the road, wrecker winch for the one in the pond. Clear all three. '+floodStage().text;}
 };
-const site={kind:'flood',start:{x:0,z:7},bounds:{minX:-40,maxX:40,minZ:-90,maxZ:40},
+// Water footprint follows the actual meshes. Keep the rollback road shallow,
+ // and grade the pond shoulder down rather than using the unrelated ditch pose.
+ export function floodHeight(x,z){
+  const east=smooth(8.7,12.5,x)*(1-smooth(25,28,x));
+  const along=smooth(-46,-42,z)*(1-smooth(-14,-10,z));
+  return .04-.92*east*along;
+ }
+ export function floodSurface(x,z){
+  const road=Math.abs(x)<=11&&z>=-68&&z<=-34;
+  const pond=x>=9&&x<=27&&z>=-46&&z<=-10;
+  const depth=road||pond?Math.max(0,.26-floodHeight(x,z)):0;
+  if(depth>.42)return {name:'DEEP FLOOD',traction:.39,lateralGrip:.43,drag:1.65,depth};
+  if(depth>0)return {name:'FLOODED ROAD',traction:.72,lateralGrip:.70,drag:.78,depth};
+  return Math.abs(x)<=5?{name:'DRY ROAD',traction:.94,lateralGrip:.92,drag:.42,depth:0}:{name:'WET SHOULDER',traction:.72,lateralGrip:.70,drag:.85,depth:0};
+ }
+ const site={kind:'flood',height:floodHeight,surface:floodSurface,start:{x:0,z:7},bounds:{minX:-40,maxX:40,minZ:-90,maxZ:40},
  get goals(){return [floodStage().goal];}};
 
 function buildSite(T,scene){
  const {box,make,mat,flat}=kit(T,scene);
  const obstacles=[];
  // Same ground heights as the original roadside jobs so the wrecker's ditch pose lines up.
- const ground=make('flood plain',new T.PlaneGeometry(260,260),mat(0x58614a,1),0,-.12,-30);ground.rotation.x=-Math.PI/2;ground.castShadow=false;
+ const terrain=new T.PlaneGeometry(82,132,164,132);terrain.rotateX(-Math.PI/2);terrain.translate(0,0,-26);
+ const positions=terrain.getAttribute('position');for(let i=0;i<positions.count;i++)positions.setY(i,floodHeight(positions.getX(i),positions.getZ(i))-.12);terrain.computeVertexNormals();
+ const ground=make('flood plain',terrain,mat(0x58614a,1),0,0,0);ground.castShadow=false;
  box('road under flood',[10,.12,150],[0,-.02,-27],0x45494b);
  box('road shoulder',[5,.16,150],[7.1,-.07,-27],0x85785d);
  for(let z=42;z>-100;z-=8)flat('road centre dash',[.13,.025,3.4],[0,.06,z],0xe4dfc6);
@@ -56,8 +73,8 @@ function buildSite(T,scene){
  // Floodwater: shallow over the low road, deep pond to the east.
  const waterMat=new T.MeshStandardMaterial({color:0x37697a,roughness:.14,metalness:.15,transparent:true,opacity:.66,depthWrite:false});
  const normal=waterNormalMap(T);waterMat.normalMap=normal;waterMat.normalScale=new T.Vector2(.5,.5);
- const roadFlood=make('road floodwater',new T.PlaneGeometry(22,34),waterMat,0,.10,-51);roadFlood.rotation.x=-Math.PI/2;roadFlood.castShadow=false;
- const pond=make('roadside pond',new T.PlaneGeometry(18,36),waterMat,18,.10,-28);pond.rotation.x=-Math.PI/2;pond.castShadow=false;
+ const roadFlood=make('road floodwater',new T.PlaneGeometry(22,34),waterMat,0,.26,-51);roadFlood.rotation.x=-Math.PI/2;roadFlood.castShadow=false;
+ const pond=make('roadside pond',new T.PlaneGeometry(18,36),waterMat,18,.26,-28);pond.rotation.x=-Math.PI/2;pond.castShadow=false;
  // Closure barricade, signs and a few cones at the entrance.
  box('closure barricade',[2.2,.22,.18],[-3.2,.98,-12],0xe5b84a);
  for(const dx of [-.85,.85])box('barricade stand',[.12,.95,.13],[-3.2+dx,.5,-12],0x66737e);
