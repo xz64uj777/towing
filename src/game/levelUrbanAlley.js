@@ -20,8 +20,8 @@ function buildSite(T,scene){
  for(const x of [-6.9,6.9])flat('avenue edge stripe',[.12,.018,62],[x,.052,-5],yellow);
  for(let z=19;z>-32;z-=8)flat('avenue lane dash',[.14,.02,3.2],[0,.055,z],lamp);
  // The storefronts frame the turn; continuous alley walls visually narrow the approach.
- box('corner market',[7,7,14],[8.8,3.5,-16],brick);
- box('corner market awning',[7.6,.24,3.1],[8.8,5.25,-8.5],yellow);
+ box('corner market',[2.8,7,14],[8.6,3.5,-16],brick);
+ box('corner market awning',[2.9,.24,.8],[8.6,5.25,-8.55],yellow);
  box('brick apartment west',[4.2,8,39],[6.9,4,-34],brickDark);
  box('brick apartment east',[5.2,9,43],[21.2,4.5,-32],brick);
  box('alley retaining wall west',[.20,3.7,53],[10.25,1.85,-32],concrete);
@@ -29,6 +29,13 @@ function buildSite(T,scene){
  // Subtle curb lips and a marked depot in front of the garage.
  for(const x of [10.05,17.95])box('alley curb',[.28,.16,57],[x,.02,-32],concrete);
  flat('depot bay line left',[.12,.018,8],[-3,.055,23],lamp);flat('depot bay line right',[.12,.018,8],[3,.055,23],lamp);
+ // Crosswalk, depot end lines and facade details improve navigation without new obstacles.
+ for(let x=-5.5;x<=5.5;x+=1.1)flat('crosswalk stripe',[.52,.016,2.4],[x,.061,4.5],lamp);
+ for(const z of [19,27])flat('depot bay end line',[6,.018,.12],[0,.056,z],lamp);
+ for(const z of [-49,-41,-33,-25,-17]){
+  box('east facade service window',[.08,1.45,2.1],[18.55,5.1,z],0x354c57);
+  box('east facade sill',[.2,.12,2.2],[18.48,4.34,z],concrete);
+ }
  // Collision guides keep the truck inside the alley; they do not count as strike hazards.
  for(let z=-8;z>=-55;z-=3.2)for(const x of [10.25,17.75]){
   const post=box('alley wall guide post',[.20,1.4,.20],[x,.70,z],concrete);post.castShadow=false;
