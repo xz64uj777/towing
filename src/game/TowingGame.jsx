@@ -508,13 +508,13 @@ export default function TowingGame(){
   const zones=goals.map((goal,i)=>{
     const ring=new THREE.RingGeometry(goal.r-.35,goal.r,48);
     ring.rotateX(-Math.PI/2);
-    const woodland=site?.kind==='woodland',ground=woodland?terrainHeight(goal.x,goal.z):0;
-    if(woodland){
-      const position=ring.attributes.position;
+    const woodland=site?.kind==='woodland',surfaceRing=woodland||levelIndex>=11,ground=surfaceRing?terrainHeight(goal.x,goal.z):0;
+    if(surfaceRing){
+       const position=ring.attributes.position;
       for(let j=0;j<position.count;j++)position.setY(j,terrainHeight(goal.x+position.getX(j),goal.z+position.getZ(j))-ground);
     }
     const zone=new THREE.Mesh(ring,new THREE.MeshBasicMaterial({color:i?0x56dff2:0x46ef9c,side:THREE.DoubleSide}));
-    zone.position.set(goal.x,woodland?ground+.045:.12,goal.z);scene.add(zone);return zone;
+    zone.position.set(goal.x,surfaceRing?ground+.085:.12,goal.z);scene.add(zone);return zone;
   });
   const zone=zones[0];
   pickup.rotation.y=-(firstJob.yaw??-.18);
@@ -1119,7 +1119,7 @@ export default function TowingGame(){
       s.dropoffArrived=true;
       setNotice(job.kind==='flatbed'?'AT DEPOT: Park, slide back, tilt down, remove straps, winch out, unhook, creep clear and stow bed.':'AT DEPOT: Park, remove straps, lower the lift, then open L-arms to finish.');
     }
-    ext?.update(s,h);
+    ext?.update(s,h,terrainScene?.obstacles);
     const heavyClear=job.kind==='heavy'&&(site?siteRecoveryReady(levelIndex,{pos:s.pickPos,roll:s.pickRoll},s.secondary,s.siteFailed):Math.abs(s.pickRoll)<.28&&(!s.secondary.active||Math.abs(s.secondary.roll)<.28)&&s.pickPos.distanceTo(V(2,0,job.z))<7.5&&(!s.secondary.active||s.secondary.pos.distanceTo(V(2,0,job.z))<10));const reached=job.kind==='tracked'?s.loaded&&s.parkingBrake&&siteGoalReached(site.goals[0],s.pickPos,0):job.kind==='flatbed'?s.dropoffComplete&&s.parkingBrake&&s.vel.length()<.25&&rollbackStowed(s.bedSlide,s.bedProgress):job.kind==='tow'?s.pos.distanceTo(V(0,0,23))<5:job.kind==='heavy'?(s.tandemHelper?tandemComplete(s.tandemUsed,heavyClear):heavyClear):inRecoveryBay(s,job);
     if(!s.jobDone&&!s.siteFailed&&canCompleteJob(job.kind,{reached,loaded:s.loaded,strapped:s.strapsOn,hook:s.hook,recoveryConnected:s.recoveryLines.some(line=>line.connected),delivered:s.dropoffComplete})&&!ext?.interceptComplete(s)){
       s.jobDone=true;s.winch=false;s.winchOut=false;s.hook=false;
@@ -1460,7 +1460,7 @@ export default function TowingGame(){
   s.pointers.clear();s.drag=null;s.pinch=null;
   setPlacingAnchor(false);setNotice('');
   stopTruckInputs(s);setSteerVisual(0);setBoomStick({x:0,y:0});
-  const idx=careerRef.current.job%JOBS.length,config=siteConfig(idx),terrainHeight=config?(x,z)=>siteHeight(idx,x,z):idx===4?lakeHeight:levelFourHeight,start=config?.start.z??(s.levelFour?Math.min(-49,JOBS[idx].z+15):7);s.siteFailed=false;s.bladeDepth=0;s.bladeInput=0;s.auxDeployed=false;s.herculesBoomOpen=false;s.herculesBoomTravel=0;s.hoistLength=.55;s.hoistMotor=0;s.tankTrackReady=false;s.tankWinchEnd=1;s.tankTowReverse=false;s.sandSink=0;s.woodlandExtracted=false;s.woodlandBogged=false;if(s.frontWinch)s.frontWinch=makeFrontWinch();setShowFrontWinch(false);if(s.tandemHelper)s.helperState=makeHelperState(V);s.tandemUsed=[false,false];s.tandemSelected=0;setActiveRecoveryLine(0);const startX=config?.start.x??0;s.pos.set(startX,s.levelFour?terrainHeight(startX,start):0,start);s.vel.set(0,0,0);s.yaw=0;s.steerAngle=0;const job=JOBS[careerRef.current.job%JOBS.length];s.pickPos.set(job.x,s.levelFour?terrainHeight(job.x,job.z):0,job.z);s.pickYaw=-.18;s.pickYawVel=0;s.pickRoll=job.roll??0;s.pickRollVel=0;s.secondary.active=!!job.second;s.secondary.mesh.visible=!!job.second;s.secondary.pos.set(job.second?.x??-22,s.levelFour?terrainHeight(job.second?.x??-22,job.second?.z??-106):0,job.second?.z??-106);s.secondary.vel.set(0,0,0);s.secondary.roll=job.second?.roll??0;s.secondary.rollVel=0;s.secondary.yaw=job.second?.yaw??-.1;s.secondary.yawVel=0;for(const line of s.recoveryLines){line.connected=false;line.spool=20;line.motor=0;line.tension=0;line.target=0;line.point=0;line.redirect=0;line.secondRedirect=0;line.customPoint=null;line.doubled=false;line.strain=0;line.stalled=false;line.previousDistance=null;}for(const anchor of s.riggingAnchors){if(anchor.marker){anchor.pos=null;anchor.marker.visible=false;}}s.hookPoint=0;s.hookRedirect=0;for(const rope of s.recoveryCables)rope.visible=false;s.jobIndex=careerRef.current.job;s.jobDone=false;s.dropoffArrived=false;s.dropoffComplete=false;s.autoUnload=false;s.autoLoad=false;s.heavyRecovery=job.kind==='heavy';s.loaded=false;s.prevHitch=null;s.strapsOn=false;s.bedTilt=false;s.bedSlide=0;s.bedProgress=0;s.bedSlideControl=0;s.bedTiltControl=0;s.recoveryDamage=0;s.bedContactLatch=false;s.rollbackLoadX=0;s.rollbackLoadYaw=0;s.rollbackLoadZ=0;s.rollbackBlocked=false;s.zone.position.set(config?.goals[0].x??(job.kind==='tow'||job.kind==='flatbed'?0:2),config?.kind==='woodland'?terrainHeight(config.goals[0].x,config.goals[0].z)+.045:.12,config?.goals[0].z??(job.kind==='tow'||job.kind==='flatbed'?23:job.z));s.pickVel.set(0,0,0);s.hook=false;s.winch=false;s.winchOut=false;s.parkingBrake=false;s.boomDeployed=false;s.boomAngle=.36;s.boomSwing=0;s.boomExtension=0;s.boomControl=0;s.boomExtendControl=0;s.boomSwingControl=0;s.liftDeployed=false;s.liftHeight=0;s.liftExtension=0;s.liftControl=0;s.liftExtendControl=0;s.liftHydraulicX=0;s.liftHydraulicY=0;s.gridWidth=0;s.armsClosed=false;s.riggersDeployed=false;s.support=null;s.padContacts=[];s.supportRatio=0;s.suspension={pitch:0,roll:0,heave:0};s.cableLength=14;s.previousCableDistance=null;s.cableStrain=0;s.cableStalled=false;s.autosaveBaseline=captureRecoverySave(careerRef.current,s);s.autosaveActive=0;
+  const idx=careerRef.current.job%JOBS.length,config=siteConfig(idx),terrainHeight=config?(x,z)=>siteHeight(idx,x,z):idx===4?lakeHeight:levelFourHeight,start=config?.start.z??(s.levelFour?Math.min(-49,JOBS[idx].z+15):7);s.siteFailed=false;s.bladeDepth=0;s.bladeInput=0;s.auxDeployed=false;s.herculesBoomOpen=false;s.herculesBoomTravel=0;s.hoistLength=.55;s.hoistMotor=0;s.tankTrackReady=false;s.tankWinchEnd=1;s.tankTowReverse=false;s.sandSink=0;s.woodlandExtracted=false;s.woodlandBogged=false;if(s.frontWinch)s.frontWinch=makeFrontWinch();setShowFrontWinch(false);if(s.tandemHelper)s.helperState=makeHelperState(V);s.tandemUsed=[false,false];s.tandemSelected=0;setActiveRecoveryLine(0);const startX=config?.start.x??0;s.pos.set(startX,s.levelFour?terrainHeight(startX,start):0,start);s.vel.set(0,0,0);s.yaw=0;s.steerAngle=0;const job=JOBS[careerRef.current.job%JOBS.length];s.pickPos.set(job.x,s.levelFour?terrainHeight(job.x,job.z):0,job.z);s.pickYaw=-.18;s.pickYawVel=0;s.pickRoll=job.roll??0;s.pickRollVel=0;s.secondary.active=!!job.second;s.secondary.mesh.visible=!!job.second;s.secondary.pos.set(job.second?.x??-22,s.levelFour?terrainHeight(job.second?.x??-22,job.second?.z??-106):0,job.second?.z??-106);s.secondary.vel.set(0,0,0);s.secondary.roll=job.second?.roll??0;s.secondary.rollVel=0;s.secondary.yaw=job.second?.yaw??-.1;s.secondary.yawVel=0;for(const line of s.recoveryLines){line.connected=false;line.spool=20;line.motor=0;line.tension=0;line.target=0;line.point=0;line.redirect=0;line.secondRedirect=0;line.customPoint=null;line.doubled=false;line.strain=0;line.stalled=false;line.previousDistance=null;}for(const anchor of s.riggingAnchors){if(anchor.marker){anchor.pos=null;anchor.marker.visible=false;}}s.hookPoint=0;s.hookRedirect=0;for(const rope of s.recoveryCables)rope.visible=false;s.jobIndex=careerRef.current.job;s.jobDone=false;s.dropoffArrived=false;s.dropoffComplete=false;s.autoUnload=false;s.autoLoad=false;s.heavyRecovery=job.kind==='heavy';s.loaded=false;s.prevHitch=null;s.strapsOn=false;s.bedTilt=false;s.bedSlide=0;s.bedProgress=0;s.bedSlideControl=0;s.bedTiltControl=0;s.recoveryDamage=0;s.bedContactLatch=false;s.rollbackLoadX=0;s.rollbackLoadYaw=0;s.rollbackLoadZ=0;s.rollbackBlocked=false;s.zone.position.set(config?.goals[0].x??(job.kind==='tow'||job.kind==='flatbed'?0:2),config&&(config.kind==='woodland'||idx>=11)?terrainHeight(config.goals[0].x,config.goals[0].z)+.085:.12,config?.goals[0].z??(job.kind==='tow'||job.kind==='flatbed'?23:job.z));s.pickVel.set(0,0,0);s.hook=false;s.winch=false;s.winchOut=false;s.parkingBrake=false;s.boomDeployed=false;s.boomAngle=.36;s.boomSwing=0;s.boomExtension=0;s.boomControl=0;s.boomExtendControl=0;s.boomSwingControl=0;s.liftDeployed=false;s.liftHeight=0;s.liftExtension=0;s.liftControl=0;s.liftExtendControl=0;s.liftHydraulicX=0;s.liftHydraulicY=0;s.gridWidth=0;s.armsClosed=false;s.riggersDeployed=false;s.support=null;s.padContacts=[];s.supportRatio=0;s.suspension={pitch:0,roll:0,heave:0};s.cableLength=14;s.previousCableDistance=null;s.cableStrain=0;s.cableStalled=false;s.autosaveBaseline=captureRecoverySave(careerRef.current,s);s.autosaveActive=0;
   s.ext?.reset(s);
  };
  const saveInProgress=()=>{
@@ -1760,7 +1760,10 @@ export default function TowingGame(){
  const nextCamera=()=>{const index=CAMERA_MODES.findIndex(([id])=>id===cameraMode);changeCamera(CAMERA_MODES[(index+1)%CAMERA_MODES.length][0]);};
  const toggleRearCamera=()=>changeCamera(cameraMode==='reverse'?'orbit':'reverse');
  const currentJob=JOBS[career.job%JOBS.length],currentSite=siteConfig(career.job%JOBS.length);
- const mapY=currentSite?.kind==='desert'?z=>143+(z+55)*1.1:minimapY;
+ const lateBounds=career.job%JOBS.length>=11?currentSite?.bounds:null;
+ const mapX=lateBounds?x=>10+120*(x-lateBounds.minX)/(lateBounds.maxX-lateBounds.minX):minimapX;
+ const mapY=lateBounds?z=>10+120*(z-lateBounds.minZ)/(lateBounds.maxZ-lateBounds.minZ):currentSite?.kind==='desert'?z=>143+(z+55)*1.1:minimapY;
+ const roadPath=currentSite?.kind==='urban_alley'?`M ${mapX(0)} ${mapY(30)} V ${mapY(-5)} H ${mapX(14)} V ${mapY(-55)}`:currentSite?.kind==='urban_parkade'?`M ${mapX(0)} ${mapY(30)} V ${mapY(-8)} H ${mapX(-13)} V ${mapY(-48)}`:`M ${mapX(0)} 0 V 140`;
  const offroadEquipment=s?.type.id==='offroad';
  const fieldLiftToggle=<button className={'action '+(s?.liftDeployed?'active':'')} onClick={toggleLift}>{s?.liftDeployed?'FOLD WHEEL LIFT':'LOWER WHEEL LIFT'}</button>;
  const fieldLiftGrid=<div className="equipment-row"><button className="action" onClick={()=>adjustGrid(-.1)}>GRID −</button><button className="action" onClick={()=>adjustGrid(.1)}>GRID +</button></div>;
@@ -1787,26 +1790,26 @@ export default function TowingGame(){
     {currentSite?.kind==='woodland'
      ?<polyline points={Array.from({length:21},(_,i)=>{
        const z=woodlandSite.bounds.minZ+i*(woodlandSite.bounds.maxZ-woodlandSite.bounds.minZ)/20;
-       return minimapX(woodlandTrailCenter(z))+','+mapY(z);
+       return mapX(woodlandTrailCenter(z))+','+mapY(z);
       }).join(' ')} fill="none" stroke="#9d8b65" strokeWidth="14"/>
-     :<><path d="M 70 0 V 140" stroke="#61787a" strokeWidth="22"/>
-      <path d="M 70 0 V 140" stroke="#c4c8a6" strokeDasharray="5 7" strokeWidth="1.5"/></>}
+     :<><path d={roadPath} fill="none" stroke="#61787a" strokeWidth="22" strokeLinejoin="round"/>
+      <path d={roadPath} fill="none" stroke="#c4c8a6" strokeDasharray="5 7" strokeWidth="1.5"/></>}
     {s?.riggingAnchors.slice(3).filter(a=>a.pos).map(anchor=><circle key={anchor.id}
-      cx={minimapX(anchor.pos.x)} cy={mapY(anchor.pos.z)} r="3" fill="#63e5ef"><title>{anchor.label}</title></circle>)}
-    {currentSite?currentSite.goals.map((g,i)=><circle key={i} cx={minimapX(g.x)} cy={mapY(g.z)} r={g.r*1.5} fill="none" stroke={i?'#56dff2':'#49dc77'} strokeWidth="2.5"/>):<circle cx={minimapX(currentJob.kind==='tow'||currentJob.kind==='flatbed'?0:2)} cy={mapY(currentJob.kind==='tow'||currentJob.kind==='flatbed'?23:currentJob.z)} r="7" fill="none" stroke="#49dc77" strokeWidth="2.5"/>}
+      cx={mapX(anchor.pos.x)} cy={mapY(anchor.pos.z)} r="3" fill="#63e5ef"><title>{anchor.label}</title></circle>)}
+    {currentSite?currentSite.goals.map((g,i)=><circle key={i} cx={mapX(g.x)} cy={mapY(g.z)} r={g.r*1.5} fill="none" stroke={i?'#56dff2':'#49dc77'} strokeWidth="2.5"/>):<circle cx={mapX(currentJob.kind==='tow'||currentJob.kind==='flatbed'?0:2)} cy={mapY(currentJob.kind==='tow'||currentJob.kind==='flatbed'?23:currentJob.z)} r="7" fill="none" stroke="#49dc77" strokeWidth="2.5"/>}
     {currentSite?.kind==='woodland'
-     ?<text x={minimapX(woodlandSite.goals[0].x)} y={mapY(woodlandSite.goals[0].z)+15} fill="#c9ffd1" fontSize="7" textAnchor="middle" fontWeight="bold">TRAILHEAD</text>
-     :currentSite?.hideDepot?null:<><rect x="57" y={mapY(currentSite?.kind==='desert'?-65:23)-5} width="26" height="10" rx="3" fill="#49dc77" stroke="#fff" strokeWidth="1"/>
-      <text x="70" y={mapY(currentSite?.kind==='desert'?-65:23)+3} fill="#0d2518" fontSize="7" textAnchor="middle" fontWeight="bold">DEPOT</text></>}
-    <g transform={'translate('+minimapX(hud.carX??currentJob.x)+','+mapY(hud.carZ??currentJob.z)+') rotate('+(-(hud.carYaw??0)*180/Math.PI)+')'}>
+     ?<text x={mapX(woodlandSite.goals[0].x)} y={mapY(woodlandSite.goals[0].z)+15} fill="#c9ffd1" fontSize="7" textAnchor="middle" fontWeight="bold">TRAILHEAD</text>
+     :currentSite?.hideDepot||lateBounds&&currentJob.kind!=='tow'&&currentJob.kind!=='flatbed'?null:<><rect x={mapX(0)-13} y={mapY(currentSite?.kind==='desert'?-65:23)-5} width="26" height="10" rx="3" fill="#49dc77" stroke="#fff" strokeWidth="1"/>
+      <text x={mapX(0)} y={mapY(currentSite?.kind==='desert'?-65:23)+3} fill="#0d2518" fontSize="7" textAnchor="middle" fontWeight="bold">DEPOT</text></>}
+    <g transform={'translate('+mapX(hud.carX??currentJob.x)+','+mapY(hud.carZ??currentJob.z)+') rotate('+(-(hud.carYaw??0)*180/Math.PI)+')'}>
      <rect x="-4" y="-7" width="8" height="14" rx="2" fill="#ffcf58" stroke="#111" strokeWidth="1"/>
     </g>
-    {s?.secondary.active&&<g transform={'translate('+minimapX(hud.secondX??currentJob.second.x)+','+mapY(hud.secondZ??currentJob.second.z)+')'}>
+    {s?.secondary.active&&<g transform={'translate('+mapX(hud.secondX??currentJob.second.x)+','+mapY(hud.secondZ??currentJob.second.z)+')'}>
      <rect x="-5" y="-7" width="10" height="14" rx="2" fill="#d99355" stroke="#fff" strokeWidth="1"/>
      <text x="0" y="3" fontSize="8" textAnchor="middle" fill="#111" fontWeight="bold">2</text>
     </g>}
-    {hud.otherTruck&&s?.tandemHelper&&<g transform={'translate('+minimapX(hud.otherTruck.x)+','+mapY(hud.otherTruck.z)+') rotate('+(-hud.otherTruck.yaw*180/Math.PI)+')'}><rect x="-5" y="-9" width="10" height="18" rx="2" fill="#e7b744" stroke="white"/><text x="0" y="3" textAnchor="middle" fontSize="8" fill="#222">{activeRecoveryLine===0?'B':'A'}</text></g>}
-    <g transform={'translate('+minimapX(hud.mapX??0)+','+mapY(hud.mapZ??7)+') rotate('+(-(hud.mapYaw??0)*180/Math.PI)+')'}>
+    {hud.otherTruck&&s?.tandemHelper&&<g transform={'translate('+mapX(hud.otherTruck.x)+','+mapY(hud.otherTruck.z)+') rotate('+(-hud.otherTruck.yaw*180/Math.PI)+')'}><rect x="-5" y="-9" width="10" height="18" rx="2" fill="#e7b744" stroke="white"/><text x="0" y="3" textAnchor="middle" fontSize="8" fill="#222">{activeRecoveryLine===0?'B':'A'}</text></g>}
+    <g transform={'translate('+mapX(hud.mapX??0)+','+mapY(hud.mapZ??7)+') rotate('+(-(hud.mapYaw??0)*180/Math.PI)+')'}>
      <rect x="-5" y="-9" width="10" height="18" rx="2" fill="#55b7ff" stroke="white" strokeWidth="1.5"/>
      <path d="M -3 -5 L 0 -8 L 3 -5" fill="none" stroke="white"/>
     </g>
