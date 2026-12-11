@@ -92,6 +92,18 @@ export function dress(T,bus){
   skirt.castShadow=true;bus.add(skirt);
  }
  addBox(T,bus,'school bus chassis',[1.48,.23,8.35],[0,.78,0],black);
+ // Front/rear glazing, lamps and school-bus identification keep the model readable.
+ const glass=material(T,0x354b59,.25,.25),chrome=material(T,0x87969d,.4,.45);
+ addBox(T,bus,'split windshield',[2.05,.64,.06],[0,2.58,-4.38],glass);
+ addBox(T,bus,'windshield divider',[.055,.67,.08],[0,2.58,-4.42],black);
+ addBox(T,bus,'front radiator grille',[1.52,.48,.08],[0,1.53,-4.39],black);
+ addBox(T,bus,'front bumper',[2.32,.24,.2],[0,.93,-4.42],chrome);
+ addBox(T,bus,'rear emergency door window',[.82,.6,.06],[0,2.57,4.38],glass);
+ for(const x of [-.88,.88]){
+  addBox(T,bus,'headlight',[.31,.23,.08],[x,1.55,-4.43],chrome);
+  addBox(T,bus,'rear tail lamp',[.23,.22,.08],[x,1.52,4.43],red);
+  addBox(T,bus,'front warning lamp',[.23,.15,.08],[x,2.99,-4.43],red);
+ }
  const points=[];
  for(const x of [-1.14,1.14])for(const z of [-4.35,-2.85,0,2.65,4.35]){
   points.push({x,y:skirtBottom,z});
@@ -120,6 +132,7 @@ export function create(T,scene){
   const c=asphalt.clone();
   if(x>2.2)c.copy(bank);
   else if(x>1.4||x<-6)c.lerp(snow,.65);
+  c.multiplyScalar(.93+.07*Math.sin(x*1.9+z*.79)*Math.cos(z*.47));
   colors.push(c.r,c.g,c.b);
  }
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
@@ -133,6 +146,14 @@ export function create(T,scene){
   const pile=new T.Mesh(new T.SphereGeometry(1.3,10,8),material(T,0xf7fbfd,.8,0));
   pile.name='plowed snow pile';pile.position.set(x,y+.45,z);pile.scale.set(1.4,.7,2.1);scene.add(pile);
   obstacles.push({x,z,r:1.15});
+ }
+ // Plow tracks and roadside delineators are visual only, outside the casualty path.
+ const track=material(T,0x41494f,.87,0);
+ for(const x of [-4.5,-2.7])for(let z=-126;z<-68;z+=5){
+  const strip=addBox(T,scene,'compacted tire track',[.27,.012,4.5],[x,height(x,z)+.018,z],track);strip.castShadow=false;
+ }
+ for(const z of [-120,-108,-96,-84,-72]){
+  addBox(T,scene,'roadside snow marker',[.08,1.18,.08],[-7.5,height(-7.5,z)+.59,z],amber);
  }
  for(const z of [-112,-102,-92]){
   const rail=addBox(T,scene,'broken guardrail',[.16,.18,3.2],[2.6,height(2.6,z)+.45,z],steel);
