@@ -36,7 +36,7 @@ const job={
  name:'Night Repo Grab',x:8.05,z:-18,pay:1500,kind:'tow',truck:'light',vehicle:'suv',weight:1.5,
  brief:'It is night and the owner is asleep. Sneak into the lot, hook the marked SUV with the wheel-lift and tow it to the depot before the clock runs out. Slow down near the house, and do not hit cones, bins or parked cars. Noise wakes the owner: once costs 45 seconds, twice loses the job.'
 };
-const site={kind:'night',start:{x:0,z:7},goals:[{x:0,z:23,r:3.85}],bounds:{minX:-36,maxX:34,minZ:-62,maxZ:40}};
+const site={kind:'night',sky:0x04070d,start:{x:0,z:7},goals:[{x:0,z:23,r:3.85}],bounds:{minX:-36,maxX:34,minZ:-62,maxZ:40}};
 
 let props=[],lastBuilt=null;
 function buildSite(T,scene){
@@ -55,6 +55,11 @@ function buildSite(T,scene){
  box('owner house roof',[8.8,.35,7.8],[NIGHT_HOUSE.x+4.5,3.55,NIGHT_HOUSE.z],0x2b2625);
  const windowMat=new T.MeshStandardMaterial({color:0x201a10,emissive:0xffc766,emissiveIntensity:0,roughness:.4});
  make('owner bedroom window',new T.PlaneGeometry(1.7,1.1),windowMat,NIGHT_HOUSE.x+.45,2,NIGHT_HOUSE.z-1.4).rotation.y=-Math.PI/2;
+ // Visible stall lines and a lit entry threshold make the target lot readable at night.
+ for(let x=-1.35;x<=9.5;x+=2.68)flat('parking stall stripe',[.09,.015,5.5],[x,.034,-18],0x9b9e91);
+ flat('parking lot apron',[17,.023,16],[5,.013,-18],0x34383a);
+ box('porch step',[2.2,.18,1.1],[19.0,.09,-18],0x686361);
+ box('house fascia',[.16,.22,7.8],[19.15,3.45,-18],0x746b61);
  // Parked decoy cars in the lot. The marked car is the far stall at x = 8.05.
  const decoys=[[0,0x7a2c2c],[2.65,0x3b5d79],[5.35,0x8a8d8f]];
  for(const [x,color] of decoys){
@@ -88,8 +93,8 @@ function createRuntime(T,scene,host,s,ctx){
  // Darken everything: moon-blue sky, low fill light, then add lamps and headlights.
  scene.background=new T.Color(0x04070d);scene.fog=new T.Fog(0x04070d,24,95);scene.environmentIntensity=.06;
  scene.traverse(o=>{
-  if(o.isHemisphereLight){o.intensity=.38;o.color.set(0x6f86b8);o.groundColor.set(0x141a12);}
-  if(o.isDirectionalLight){o.intensity=.34;o.color.set(0x7d93c8);}
+  if(o.isHemisphereLight){o.intensity=.50;o.color.set(0x6f86b8);o.groundColor.set(0x141a12);}
+  if(o.isDirectionalLight){o.intensity=.42;o.color.set(0x7d93c8);}
  });
  const lamps=[[-6,-8],[-6,-28],[13,-9]].map(([x,z])=>{const l=new T.PointLight(0xffd9a0,90,30,2);l.position.set(x,5.6,z);scene.add(l);return l;});
  const porch=new T.PointLight(0xffc766,0,26,2);porch.position.set(NIGHT_HOUSE.x-1,2.6,NIGHT_HOUSE.z-1.4);scene.add(porch);
