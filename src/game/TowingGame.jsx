@@ -88,6 +88,7 @@ const towingYaw=s=>s.pickYaw+(s.tankTowReverse?Math.PI:0);
 const drivingKeys={w:['throttle',1],arrowup:['throttle',1],s:['throttle',-.55],arrowdown:['throttle',-.55],
  a:['steer',-1],arrowleft:['steer',-1],d:['steer',1],arrowright:['steer',1],' ':['brake',1]};
 
+const fixedWheelLift=id=>id==='light'||id==='urban';
 const liftPitch=s=>(s.type.id==='light'||s.type.id==='urban')?.55-.65*s.liftHeight:.35-.36*s.liftHeight;
 const liftReach=s=>(s.type.id==='light'||s.type.id==='urban')?1.72:2.85+s.liftExtension;
 const truckCameraZoom=type=>type.id==='offroad'||type.id==='hercules'?20:13;
@@ -95,7 +96,7 @@ const liftBase=s=>s.type.id==='offroad'?3.55:s.type.id==='urban'?2.25:2.4;
 const liftHitchDistance=s=>liftBase(s)+Math.cos(liftPitch(s))*liftReach(s);
 const inRecoveryBay=(s,job)=>job.kind==='woodland'
  ?siteGoalReached(woodlandSite.goals[0],s.pickPos,0)
- :Math.hypot(s.pickPos.x-2,s.pickPos.z-job.z)<4.2;
+ :siteConfig(s.jobIndex%JOBS.length)?.kind==='flood'?siteGoalReached(siteConfig(s.jobIndex%JOBS.length).goals[0],s.pickPos,0):Math.hypot(s.pickPos.x-2,s.pickPos.z-job.z)<4.2;
 
 const RECOVERY_POINTS=[
 {id:'front',label:'FRONT EYE',x:0,y:.73,z:-1.85},
@@ -133,7 +134,7 @@ const updateWinchLine=(line,points,spool,tension,ground)=>{
 };
 const nextAnchorSlot=(anchors,current)=>{const choices=anchors.map((a,i)=>a.pos||i===0?i:-1).filter(i=>i>=0);return choices[(Math.max(0,choices.indexOf(current))+1)%choices.length];};
 const winchSpeedFactor=speed=>({fine:.35,medium:1,high:2.4}[speed]??1);
-const isDitchPull=s=>s.type.id==='medium'&&JOBS[s.jobIndex%JOBS.length].kind==='recovery'&&!s.loaded;
+const isDitchPull=s=>s.type.id==='medium'&&JOBS[s.jobIndex%JOBS.length].kind==='recovery'&&!siteConfig(s.jobIndex%JOBS.length)&&!s.loaded;
 // Match the actual rendered pickup's grounded pose and scaled attachment point.
 const ordinaryEye=s=>{if(s.type.id==='hercules')return tankEye(s,s.tankWinchEnd);const point=RECOVERY_POINTS[s.hookPoint];if(!isDitchPull(s))return recoveryAnchor(s.type.id==='rotator'||s.pickup.userData.terrainContacts?primaryRecoveryTarget(s):{pos:s.pickPos,yaw:s.pickYaw,roll:0},point);const k=s.pickup.userData.scale,p=ditchContactPose(s.pickPos.x,s.pickPos.z,s.pickYaw,k);return V(s.pickPos.x,p.height,s.pickPos.z).add(V(point.x*k,point.y*k,point.z*k).applyEuler(new THREE.Euler(p.pitch,-s.pickYaw,p.roll,'YXZ')));};
 const AUTO_RECOVERY_SAVE_KEY='towing-autosave-v1';
@@ -356,7 +357,7 @@ export default function TowingGame(){
    if(!game||game.jobDone||game.siteFailed||game.jobIndex!==activeCareer.job||game.type.id!==activeCareer.selected)return;
    try{
     if(!game.autosaveBaseline)return;
-    if(!game.late&&game.autosaveActive<15)return;
+    if(!game.late&&!game.ext?.snapshot&&game.autosaveActive<15)return;
      const next=captureRecoverySave(activeCareer,game);
      const baseline=game.autosaveBaseline;
      const moved=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)>=5;
@@ -364,7 +365,7 @@ export default function TowingGame(){
       next.equipment.late?.lifted!==baseline.equipment.late?.lifted||
       next.equipment.late?.lines?.some((used,i)=>used!==baseline.equipment.late?.lines?.[i]);
      const poseChanged=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.z-b.pos.z)>=1||Math.abs(Math.atan2(Math.sin(a.yaw-b.yaw),Math.cos(a.yaw-b.yaw)))>=.15||Math.abs((a.roll??0)-(b.roll??0))>=.15;
-     const changed=lateChanged||poseChanged(next.vehicle,baseline.vehicle)||(next.secondary.active&&poseChanged(next.secondary,baseline.secondary))||moved(next.truck.pos,baseline.truck.pos)||moved(next.vehicle.pos,baseline.vehicle.pos)||['hook','loaded','strapsOn','riggersDeployed','dropoffArrived','dropoffComplete','woodlandExtracted','tankTrackReady'].some(k=>next.equipment[k]!==baseline.equipment[k])||Math.abs(next.equipment.cableLength-baseline.equipment.cableLength)>=1||next.lines.some((l,i)=>l.connected!==baseline.lines[i].connected||Math.abs(l.spool-baseline.lines[i].spool)>=1)||next.frontWinch?.anchor!==baseline.frontWinch?.anchor||Math.abs((next.frontWinch?.spool??0)-(baseline.frontWinch?.spool??0))>=1||JSON.stringify(next.anchors)!==JSON.stringify(baseline.anchors);
+     const changed=lateChanged||JSON.stringify(next.specialist)!==JSON.stringify(baseline.specialist)||poseChanged(next.vehicle,baseline.vehicle)||(next.secondary.active&&poseChanged(next.secondary,baseline.secondary))||moved(next.truck.pos,baseline.truck.pos)||moved(next.vehicle.pos,baseline.vehicle.pos)||['hook','loaded','strapsOn','riggersDeployed','dropoffArrived','dropoffComplete','woodlandExtracted','tankTrackReady'].some(k=>next.equipment[k]!==baseline.equipment[k])||Math.abs(next.equipment.cableLength-baseline.equipment.cableLength)>=1||next.lines.some((l,i)=>l.connected!==baseline.lines[i].connected||Math.abs(l.spool-baseline.lines[i].spool)>=1)||next.frontWinch?.anchor!==baseline.frontWinch?.anchor||Math.abs((next.frontWinch?.spool??0)-(baseline.frontWinch?.spool??0))>=1||JSON.stringify(next.anchors)!==JSON.stringify(baseline.anchors);
      if(!changed)return;
      localStorage.setItem(AUTO_RECOVERY_SAVE_KEY,JSON.stringify(next));setAutomaticCheckpoint(next);if(!game.autoSaveAnnounced){game.autoSaveAnnounced=true;setNotice('AUTO-SAVE COMPLETE • LEVEL '+(game.jobIndex%JOBS.length+1));}
    }catch{setNotice('AUTO-SAVE FAILED: browser storage or checkpoint error.');}
@@ -695,7 +696,7 @@ export default function TowingGame(){
     // Both wheel lifts can be positioned at walking speed before capturing an axle.
     if(s.liftDeployed&&liftMotionReady(s)){
       s.liftHeight=clamp(s.liftHeight+(s.liftControl+s.liftHydraulicY)*h*.70*settingsRef.current.boom,s.strapsOn&&s.loaded?Math.min(.45,s.liftHeight):0,1.25);
-      if(s.type.id!=='light')s.liftExtension=clamp(s.liftExtension+(s.liftExtendControl+s.liftHydraulicX)*h*.90*settingsRef.current.boom,0,1.5);
+      if(!fixedWheelLift(s.type.id))s.liftExtension=clamp(s.liftExtension+(s.liftExtendControl+s.liftHydraulicX)*h*.90*settingsRef.current.boom,0,1.5);
     }
     // After positioning the tire grids, one-tap loading raises the captured axle
     // slowly and secures both tires. The free rear wheels remain on the road.
@@ -1408,11 +1409,11 @@ export default function TowingGame(){
  if(!s.boomDeployed){s.boomAngle=.36;s.boomExtension=0;s.boomSwing=0;}
  setNotice(deploying?'RIGGERS DEPLOYED • PARK BRAKE APPLIED AUTOMATICALLY.':'RIGGERS RETRACTED • PARK BRAKE REMAINS ON. RELEASE IT WHEN READY TO DRIVE.');
 };
- const setLiftControl=(axis,d)=>{const s=sim.current;if(!s)return;if(d===0){s[axis]=0;return;}if(!s.tools.includes('lift')||!s.liftDeployed){setNotice('Deploy wheel lift first.');return;}if(!liftMotionReady(s)){setNotice(s.loaded?'Stop and apply PARK BRAKE before adjusting a captured vehicle.':'Slow to walking speed (8 km/h) to adjust the wheel lift.');return;}if(s.type.id==='light'&&axis==='liftExtendControl'){setNotice('Starter wheel lift has fixed reach.');return;}if(axis==='liftControl'&&d<0&&s.strapsOn&&s.liftHeight<=.45){setNotice('Remove straps before lowering the car.');return;}s[axis]=d;};
+ const setLiftControl=(axis,d)=>{const s=sim.current;if(!s)return;if(d===0){s[axis]=0;return;}if(!s.tools.includes('lift')||!s.liftDeployed){setNotice('Deploy wheel lift first.');return;}if(!liftMotionReady(s)){setNotice(s.loaded?'Stop and apply PARK BRAKE before adjusting a captured vehicle.':'Slow to walking speed (8 km/h) to adjust the wheel lift.');return;}if(fixedWheelLift(s.type.id)&&axis==='liftExtendControl'){setNotice('This wheel lift has fixed reach.');return;}if(axis==='liftControl'&&d<0&&s.strapsOn&&s.liftHeight<=.45){setNotice('Remove straps before lowering the car.');return;}s[axis]=d;};
  const liftPress=(axis,d)=>e=>{e.preventDefault();setLiftControl(axis,d);};
  const toggleLift=()=>{const s=sim.current;if(!s||!s.tools.includes('lift'))return;if(s.loaded){setNotice('Lower car and release L-arms before folding lift.');return;}if(!liftMotionReady(s)){setNotice('Slow to walking speed (8 km/h) to deploy or fold the wheel lift.');return;}s.liftDeployed=!s.liftDeployed;s.liftControl=0;s.liftExtendControl=0;s.liftHydraulicX=0;s.liftHydraulicY=0;if(s.liftDeployed){s.liftHeight=0;s.armsClosed=false;s.strapsOn=false;setNotice('Wheel lift lowered. Reverse slowly, seat both tires, then PARK and close the L-arms.');}else{s.liftExtension=0;s.liftHeight=0;setNotice('Wheel lift folded upright.');}};
  const hydraulicStop=()=>{const s=sim.current;if(s){s.liftHydraulicX=0;s.liftHydraulicY=0;}setHydraulic({x:0,y:0});};
- const hydraulicMove=e=>{const s=sim.current;if(!s||!s.liftDeployed)return;if(!liftMotionReady(s)){hydraulicStop();return;}const rect=e.currentTarget.getBoundingClientRect();const x=s.type.id==='light'?0:clamp((e.clientX-rect.left-rect.width/2)/(rect.width*.42),-1,1),y=clamp((rect.top+rect.height/2-e.clientY)/(rect.height*.42),-1,1);s.liftHydraulicX=Math.abs(x)>.12?x:0;s.liftHydraulicY=Math.abs(y)>.12?y:0;setHydraulic({x,y});};
+ const hydraulicMove=e=>{const s=sim.current;if(!s||!s.liftDeployed)return;if(!liftMotionReady(s)){hydraulicStop();return;}const rect=e.currentTarget.getBoundingClientRect();const x=fixedWheelLift(s.type.id)?0:clamp((e.clientX-rect.left-rect.width/2)/(rect.width*.42),-1,1),y=clamp((rect.top+rect.height/2-e.clientY)/(rect.height*.42),-1,1);s.liftHydraulicX=Math.abs(x)>.12?x:0;s.liftHydraulicY=Math.abs(y)>.12?y:0;setHydraulic({x,y});};
  const adjustGrid=delta=>{const s=sim.current;if(!s||!s.liftDeployed)return;if(s.loaded){setNotice('Release the captured tires before adjusting grid width.');return;}if(!liftMotionReady(s)){setNotice('Slow to walking speed (8 km/h) to adjust the grid.');return;}s.gridWidth=clamp(s.gridWidth+delta,0,.45);};
  const toggleArms=()=>{const s=sim.current;if(!s||!s.liftDeployed||!liftLockReady(s)){setNotice('Deploy lift, stop and engage PARK BRAKE before closing or opening L-arms.');return;}if(s.autoLoad||s.autoUnload){setNotice('Wait for the automatic lift cycle to finish.');return;}if(s.loaded&&s.strapsOn){setNotice('Remove straps before opening L-arms.');return;}if(s.loaded&&s.liftHeight>.25){setNotice('Lower the lift before opening L-arms.');return;}if(!s.armsClosed){if(JOBS[s.jobIndex%JOBS.length].kind==='woodland'&&!s.woodlandExtracted){setNotice('Winch the stuck truck onto the gravel before capturing its tires.');return;}const contact=tireGridContact(s);if(!contact.ok){setNotice(contact.facing<.60?'Align the tow truck straight with the car before closing L-arms.':s.liftHeight>=.38?'Lower the wheel lift before closing L-arms.':'Back farther beneath both FRONT tires. Grid alignment: '+contact.error.toFixed(1)+' m away.');return;}}const releasing=s.armsClosed&&s.loaded;
  s.armsClosed=!s.armsClosed;s.loaded=s.armsClosed;
@@ -1528,7 +1529,7 @@ export default function TowingGame(){
  };
  const autoLoadVehicle=()=>{
   const s=sim.current;
-  if(!s||s.type.id!=='light'||s.loaded||s.autoLoad){setNotice('This vehicle is already captured.');return;}
+  if(!s||!fixedWheelLift(s.type.id)||s.loaded||s.autoLoad){setNotice('This vehicle is already captured.');return;}
   if(!s.liftDeployed){setNotice('LOWER WHEEL LIFT first, then back under the front tires.');return;}
   if(s.vel.length()>.25||!s.parkingBrake){setNotice('Stop and set PARK BRAKE before AUTO LOAD.');return;}
   const contact=tireGridContact(s);
@@ -1542,7 +1543,7 @@ export default function TowingGame(){
   setNotice('L-arms closed. Raising the front axle, then securing the tire straps.');
  };
  const unloadAtDepot=()=>{
-  const s=sim.current;if(!s||s.type.id!=='light'||!s.loaded){setNotice('Capture a vehicle with the wheel lift first.');return;}
+  const s=sim.current;if(!s||!fixedWheelLift(s.type.id)||!s.loaded){setNotice('Capture a vehicle with the wheel lift first.');return;}
   if(s.pos.distanceTo(V(0,0,23))>=5){setNotice('Drive the strapped car to the green depot circle before unloading.');return;}
   if(!s.parkingBrake||s.vel.length()>.25){setNotice('Stop completely and apply PARK BRAKE before unloading.');return;}
   if(s.autoLoad||s.autoUnload)return;
@@ -1863,7 +1864,7 @@ export default function TowingGame(){
  </div></div>}<div className={'recovery equipment-compact all-controls '+(s?.type.id==='rotator'?'heavy-compact single-line-menu ':'')+(s?.tools.includes('winch')?'winch-equipped ':'')+(offroadEquipment?'offroad-equipment ':'')+(recoveryOpen?'is-open':'is-collapsed')}>
  <div className="equipment-header">
   <button type="button" className="recovery-toggle" aria-expanded={recoveryOpen} onClick={()=>{setRecoveryOpen(v=>!v);setMenuOpen(false);setCameraPanelOpen(false);}}>
-   {s?.type.id==='light'?'WHEEL LIFT':s?.type.id==='rotator'?'RECOVERY':s?.type.id==='flatbed'?'ROLLBACK':'EQUIPMENT'} {recoveryOpen?'−':'+'}
+   {fixedWheelLift(s?.type.id)?'WHEEL LIFT':s?.type.id==='rotator'?'RECOVERY':s?.type.id==='flatbed'?'ROLLBACK':'EQUIPMENT'} {recoveryOpen?'−':'+'}
   </button>
   {recoveryOpen&&s?.type.id==='rotator'&&[0,1].map(i=><button type="button" key={i} className={'action line-select line-'+(i===0?'a':'b')+(activeRecoveryLine===i?' active':'')} aria-pressed={activeRecoveryLine===i} onClick={()=>{if(activeRecoveryLine!==i){if(s.tandemHelper&&!switchTandemControl(s,i)){setNotice('Stop the current truck before switching.');return;}setRecoveryMotor(activeRecoveryLine,0);setActiveRecoveryLine(i);setSteerVisual(0);setBoomStick({x:0,y:0});if(s.tandemHelper){const a=controlledTruck(s);s.lastHud=0;changeCamera('chase');setNotice('TRUCK '+(i===0?'A':'B')+' • '+(a.parkingBrake?'PARKED — cable/riggers or brake engaged':'DRIVE READY'));}}}}>{s.tandemHelper?'TRUCK':'LINE'} {i===0?'A':'B'}</button>)}
  </div>
@@ -1893,7 +1894,7 @@ export default function TowingGame(){
      :'PLACE AN ANCHOR AHEAD'}</div>
   </>}
   {s?.tools.includes('winch')&&s?.type.id!=='rotator'&&(!s.frontWinch||!showFrontWinch)&&<div className="winch-speed-selector" role="group" aria-label="Winch reel speed">{['fine','medium','high'].map(mode=><button key={mode} className={winchSpeed===mode?'selected':''} onClick={()=>selectWinchSpeed(mode)}>{mode.toUpperCase()}</button>)}</div>}
-  {s?.type.id==='light'&&<>
+  {fixedWheelLift(s?.type.id)&&<>
     <div className="equipment-row">
       {!s.loaded&&<button className={'action '+(s.liftDeployed?'active':'')} onClick={toggleLift}>{s.liftDeployed?'FOLD LIFT':'LOWER LIFT'}</button>}
       <button className={'action '+(cameraMode==='reverse'?'active':'')} onClick={toggleRearCamera}>{cameraMode==='reverse'?'NORMAL CAM':'REAR CAM'}</button>
