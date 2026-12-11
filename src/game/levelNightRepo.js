@@ -150,6 +150,8 @@ function createRuntime(T,scene,host,s,ctx){
    alertBar.set(state.alert/100,state.alert<35?'asleep':state.alert<70?'stirring':'AT THE WINDOW');
    hud.set('NIGHT REPO GRAB',[s.loaded?(s.strapsOn?'Tow to the depot. Keep it slow.':'Raise the lift and strap the tires.'):'Hook the marked SUV (far stall).','Wakes: '+state.strikes+' of 2']);
   },
+  snapshot(){return {kind:'night',time:Math.ceil(state.time),alert:Math.round(state.alert),strikes:state.strikes,started,failed:state.failed||false};},
+  restore(v){if(v?.kind!=='night')return;state={time:clamp(Number.isFinite(v.time)?v.time:NIGHT_TIME_LIMIT,0,NIGHT_TIME_LIMIT),alert:clamp(Number.isFinite(v.alert)?v.alert:0,0,100),strikes:clamp(Number.isInteger(v.strikes)?v.strikes:0,0,2),failed:typeof v.failed==='string'?v.failed:false};started=v.started===true;bumpCooldown=1.5;},
   interceptComplete(){return false;},
   reset(){
    state={time:NIGHT_TIME_LIMIT,alert:0,strikes:0,failed:false};started=false;bumpCooldown=0;
