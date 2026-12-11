@@ -47,6 +47,12 @@ function buildSite(T,scene){
   box('overpass rail',[70,.6,.25],[0,6.2,-57+side*5.3],0xb9bbb5);
   obstacles.push({x:side*12.4,z:-60,r:1.0,label:'abutment'},{x:side*12.4,z:-54,r:1.0,label:'abutment'});
  }
+ // Structural girders, reflectors and closure markings clarify the low road.
+ for(const z of [-61,-57,-53])box('overpass underside girder',[22,.44,.37],[0,4.71,z],0x626b70);
+ for(const side of [-1,1])for(let z=-64;z<=-50;z+=3){
+  box('abutment caution reflector',[.12,.18,.3],[side*11.32,1.1,z],0xe1b645);
+ }
+ for(const x of [-4.7,4.7])flat('road shoulder edge',[.12,.018,145],[x,.058,-27],0xd0cbb3);
  // Floodwater: shallow over the low road, deep pond to the east.
  const waterMat=new T.MeshStandardMaterial({color:0x37697a,roughness:.14,metalness:.15,transparent:true,opacity:.66,depthWrite:false});
  const normal=waterNormalMap(T);waterMat.normalMap=normal;waterMat.normalScale=new T.Vector2(.5,.5);
@@ -78,7 +84,8 @@ function createRuntime(T,scene,host,s,ctx){
   update(s){
    hud.syncMenu();
    hud.set('FLOODED UNDERPASS',['Car '+(stage+1)+' of '+FLOOD_STAGES.length+' - '+st.truckName,st.text]);
-   bar.set(stage/FLOOD_STAGES.length,stage+' of '+FLOOD_STAGES.length);
+   const cleared=s.jobDone?FLOOD_STAGES.length:stage;
+   bar.set(cleared/FLOOD_STAGES.length,cleared+' of '+FLOOD_STAGES.length);
   },
   // Called when the normal job-complete rule has just been met for this car.
   // Returns true to hold the final completion while we move on to the next car.
