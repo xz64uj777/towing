@@ -31,6 +31,8 @@ export function createUrbanClearanceRuntime(host,ctx,{heading,limit=3,objective}
    bar.set(strikes/limit,`${strikes}/${limit}`);hud.syncMenu();
    hud.set(heading,failed?['Job failed — restart from MENU']:s.jobDone?['Vehicle delivered. Dispatch complete.']:[objective,`${limit-strikes} clearance contacts remaining`]);
   },
+  snapshot(){return {kind:'urban-clearance',strikes,failed};},
+  restore(v){if(v?.kind!=='urban-clearance')return;strikes=Math.max(0,Math.min(limit,Number.isInteger(v.strikes)?v.strikes:0));failed=v.failed===true||strikes>=limit;touching.clear();},
   interceptComplete(){return false;},
   reset(){strikes=0;failed=false;touching.clear();},
   dispose(){hud.dispose();}
