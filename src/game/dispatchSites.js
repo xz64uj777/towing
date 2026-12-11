@@ -62,7 +62,8 @@ export function siteSlope(i,x,z){
  const h=.25;return {x:(siteHeight(i,x+h,z)-siteHeight(i,x-h,z))/(2*h),z:(siteHeight(i,x,z+h)-siteHeight(i,x,z-h))/(2*h)};
 }
 export function siteGravity(i,x,z,strength=1){
- const s=siteSlope(i,x,z),d=1+s.x*s.x+s.z*s.z;return {x:-9.81*strength*s.x/d,z:-9.81*strength*s.z/d};
+ const s=siteSlope(i,x,z),d=1+s.x*s.x+s.z*s.z,gravityScale=extraSiteConfig(i)?.gravityScale??1;
+ return {x:-9.81*gravityScale*strength*s.x/d,z:-9.81*gravityScale*strength*s.z/d};
 }
 export function siteSurface(i,x,z){
  const extra=extraSiteConfig(i)?.surface;if(extra)return extra(x,z);

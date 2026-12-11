@@ -8,8 +8,9 @@ import {lowBridgeLevel} from './levelLowBridge.js';
 import {trenchExcavatorLevel} from './levelTrenchExcavator.js';
 import {urbanAlleyLevel} from './levelUrbanAlley.js';
 import {parkadeRecoveryLevel} from './levelParkadeRecovery.js';
+import {lunarRecoveryLevel} from './levelLunarRecovery.js';
 
-export const EXTRA_LEVELS=Object.freeze([nightRepoLevel,floodedUnderpassLevel,lowBridgeLevel,trenchExcavatorLevel,urbanAlleyLevel,parkadeRecoveryLevel]);
+export const EXTRA_LEVELS=Object.freeze([nightRepoLevel,floodedUnderpassLevel,lowBridgeLevel,trenchExcavatorLevel,urbanAlleyLevel,parkadeRecoveryLevel,lunarRecoveryLevel]);
 let base=-1;
 
 // Appends the extra dispatches to the game's job list (once) and remembers where they landed,

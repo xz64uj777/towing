@@ -1,0 +1,92 @@
+import {kit} from './levelKit.js';
+import {createUrbanClearanceRuntime} from './urbanClearanceRuntime.js';
+
+const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+const craters=[[-11,-17,5.2,1.35],[10,-28,6.4,1.65],[-13,-43,5.8,1.25],[11,-51,7.2,1.8],[1,-7,4.4,.85]];
+const height=(x,z)=>{
+ // Keep the marked recovery corridor gently rolling; bowl-shaped craters sit off-route.
+ const route=1-smooth(3.5,7,Math.abs(x));
+ const rough=.12*Math.sin(x*.57+z*.31)+.08*Math.cos(x*.34-z*.47);
+ const bowls=craters.reduce((sum,[cx,cz,r,d])=>{const q=Math.hypot(x-cx,z-cz)/r;return sum+d*(1-smooth(.48,1.08,q));},0);
+ return .04+rough*(1-route)-bowls*(1-route);
+};
+const surface=(x,z)=>{
+ const route=Math.abs(x)<4.7&&z<5&&z>-54;
+ return route
+  ?{name:'COMPACTED REGOLITH',traction:.61,lateralGrip:.56,drag:.94,depth:0}
+  :{name:'LOOSE REGOLITH',traction:.43,lateralGrip:.39,drag:1.48,depth:0};
+};
+const job={
+ name:'Lunar Rover Recovery',x:2.2,z:-48,pay:3200,kind:'tow',truck:'urban',vehicle:'suv',weight:1.65,
+ brief:'Recover a disabled lunar rover from the regolith survey track. Follow the marked route around crater rims and scattered rocks, use the Urban Wrecker wheel-lift to secure the rover, then return it to the habitat depot. Loose regolith has limited traction.'
+};
+const site={kind:'lunar_recovery',gravityScale:.165,start:{x:0,z:9},goals:[{x:0,z:23,r:4}],bounds:{minX:-25,maxX:25,minZ:-60,maxZ:33},height,surface};
+
+function buildSite(T,scene){
+ const {mat,make,box,flat}=kit(T,scene),obstacles=[];
+ const base=mat(0x77766f,1),regolith=mat(0x928a7a,.98),routeMat=mat(0xaaa18c,.96),rock=mat(0x514f4a),white=mat(0xe2dfd1),gold=mat(0xd7a84b),dark=mat(0x343a3c);
+ const geo=new T.PlaneGeometry(118,112,96,92);geo.rotateX(-Math.PI/2);geo.translate(0,0,-12);
+ const pos=geo.attributes.position,colors=[];const darkC=new T.Color(0x726c62),lightC=new T.Color(0xa79e8c);
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,height(x,z));
+  const c=darkC.clone().lerp(lightC,.46+.15*Math.sin(x*.21+z*.17));colors.push(c.r,c.g,c.b);
+ }
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+ const ground=make('lunar cratered regolith terrain',geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1}),0,0,0);ground.castShadow=false;
+ // A readable, compacted traverse line links the habitat depot and recovery site.
+ box('compacted lunar rover route',[7.4,.09,67],[0,-.01,-11],routeMat);
+ for(let z=17;z>=-45;z-=7){
+  flat('survey route left marker',[.16,.025,.42],[-3.25,.055,z],gold);
+  flat('survey route right marker',[.16,.025,.42],[3.25,.055,z],gold);
+ }
+ const moonMat=mat(0xb8b8b1,.9),sky=mat(0x111a31,.9),earthMat=mat(0x3f91c4,.45,.12),earthCloud=mat(0xdcebf0,.5);
+ // Low distant ridgelines and a dark lunar sky establish an open, airless setting.
+ for(const [x,z,sx,sy,sz] of [[-41,-39,21,7,13],[42,-44,24,8,14],[-35,-5,18,5,11],[39,8,19,6,12]]){
+  const ridge=make('distant lunar ridge',new T.DodecahedronGeometry(1,1),moonMat,x,height(x,z)+sy*.18,z);ridge.scale.set(sx,sy,sz);
+ }
+ const earth=make('Earth above the lunar horizon',new T.SphereGeometry(3.4,20,14),earthMat,-26,21,-43);earth.scale.set(1,1,.35);
+ const cloud=make('Earth cloud band',new T.TorusGeometry(2.95,.10,5,28),earthCloud,-26,21,-43);cloud.rotation.x=.36;cloud.scale.set(1,1,.35);
+ // Crater rims and a rock field flank the route without closing the drive line or pickup.
+ for(const [cx,cz,r] of craters){
+  const rimRadius=r*.77;
+  const rim=make('low crater rim',new T.TorusGeometry(rimRadius,.23,6,28),mat(0x777166),cx,height(cx,cz)+.10,cz);rim.rotation.x=Math.PI/2;rim.scale.set(1,.82,1);
+  // The rim is a distinct marked hazard: contact at the edge counts like a rock strike.
+  // Four coarse collision points prevent a dense ring of overlapping strike triggers.
+  for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+   const x=cx+Math.cos(angle)*rimRadius,z=cz+Math.sin(angle)*rimRadius;
+   const marker=make('crater rim hazard marker',new T.CylinderGeometry(.24,.30,.11,8),gold,x,height(x,z)+.12,z);marker.rotation.x=Math.PI/2;
+   obstacles.push({x,z,r:.48,hazard:true,label:'crater rim'});
+  }
+ }
+ const rockGeo=new T.DodecahedronGeometry(1,0);
+ const rockSites=[[-8,5,.9],[-10,-5,1.2],[8,-9,.85],[9,-19,1.05],[-8,-24,1.1],[-10,-34,.75],[9,-39,1.1],[-8,-51,.95],[15,-12,.72],[-16,-27,.86],[16,-47,1.2]];
+ for(const [x,z,r] of rockSites){
+  const h=height(x,z);const mesh=make('lunar surface rock',rockGeo,rock,x,h+r*.40,z);mesh.scale.set(r*1.25,r*.76,r);mesh.rotation.set(.12,x*.27,z*.19);
+  obstacles.push({x,z,r:r*.82,hazard:true,label:'surface rock'});
+ }
+ // Visually distinct, stationary rover shell at the mission pickup; the live casualty is the standard tow vehicle.
+ const roverX=job.x,roverZ=job.z,roverY=height(roverX,roverZ),rover=new T.Group();rover.name='disabled lunar rover at pickup';rover.position.set(roverX,roverY,roverZ);scene.add(rover);
+ box('lunar rover chassis',[1.9,.48,2.7],[0,.85,0],gold,rover);
+ box('lunar rover instrument deck',[1.5,.25,1.45],[0,1.22,-.12],white,rover);
+ for(const x of [-1,1])for(const z of [-1,1]){
+  const wheel=make('lunar rover wheel',new T.CylinderGeometry(.40,.40,.22,12),dark,x,.43,z*.9,rover);wheel.rotation.z=Math.PI/2;
+ }
+ for(const x of [-.58,.58]){
+  const strut=box('lunar rover antenna mast',[.055,1.15,.055],[x,1.95,-.55],dark,rover);
+  const dish=make('lunar rover antenna dish',new T.SphereGeometry(.19,10,6),white,x,2.55,-.55,rover);dish.scale.set(1,.30,1);
+ }
+ // Depot apron and habitat silhouettes sit behind the start point, clear of the service bay.
+ flat('habitat depot bay left line',[.13,.025,8],[-3,.07,23],white);flat('habitat depot bay right line',[.13,.025,8],[3,.07,23],white);
+ for(const [x,z] of [[-13,27],[13,27]]){
+  const habitat=make('lunar habitat module',new T.CylinderGeometry(2.4,2.4,5.2,16),white,x,2.6,z);habitat.rotation.z=Math.PI/2;
+  box('habitat airlock',[2.2,2.7,2.4],[x,1.35,z-3.3],gold);
+  box('habitat solar panel',[3.1,.10,4.2],[x+(x<0?-4.0:4.0),2.8,z],dark);
+ }
+ return {ground,obstacles};
+}
+function createRuntime(T,scene,host,s,ctx){
+ scene.background=new T.Color(0x10182b);scene.fog=new T.Fog(0x10182b,105,240);
+ scene.traverse(o=>{if(o.isDirectionalLight)o.intensity=1.15;if(o.isHemisphereLight)o.intensity=1.35;});
+ return createUrbanClearanceRuntime(host,ctx,{heading:'LUNAR ROVER RECOVERY',limit:3,objective:'Low gravity reduces slope pull; avoid rocks and crater rims, recover the rover, return to habitat.'});
+}
+export const lunarRecoveryLevel={job,site,buildSite,createRuntime};

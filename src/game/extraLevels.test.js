@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import {nightNoiseRate,nightAlertStep,nightBump,NIGHT_WAKE_TIME,NIGHT_BUMP_TIME,NIGHT_BUMP_ALERT,NIGHT_QUIET_SPEED,NIGHT_TIME_LIMIT} from './levelNightRepo.js';
 import {FLOOD_STAGES,nextFloodStage,floodProgress,floodStage,floodedUnderpassLevel} from './levelFloodedUnderpass.js';
 import {roofOverlap,isWedged,deflateStep,wedgeStep,BRIDGE_WEDGE_Z,BRIDGE_SLACK,BRIDGE_PULL_START} from './levelLowBridge.js';
 import {trenchDepth,uprightFraction,isUpright,TRENCH_DEPTH,TRENCH_START_ROLL} from './levelTrenchExcavator.js';
 import {registerExtraLevels,extraLevelAt,extraSiteConfig,prepareExtraSite,EXTRA_LEVELS} from './extraLevels.js';
+import {siteHeight,siteSurface,siteSlope,siteGravity,createDispatchSite} from './dispatchSites.js';
 
 test('night repo: quiet driving calms the owner, speeding near the house raises the alert',()=>{
  assert.ok(nightNoiseRate({speed:1,throttle:.2,hydraulic:false,distanceToHouse:10})<0);
@@ -62,11 +64,31 @@ test('registry appends all extra levels after whatever jobs already exist',()=>{
  const jobs=Array.from({length:13},(_,i)=>({name:'Dispatch '+(i+1)}));
  registerExtraLevels(jobs);registerExtraLevels(jobs);
  assert.equal(jobs.length,13+EXTRA_LEVELS.length,'registering twice must not duplicate');
- assert.deepEqual(jobs.slice(13).map(j=>j.name),['Night Repo Grab','Flooded Underpass','Low Bridge Box Truck','Trench Excavator','Back-Alley Shuttle','Parkade Pillar Run']);
+ assert.deepEqual(jobs.slice(13).map(j=>j.name),['Night Repo Grab','Flooded Underpass','Low Bridge Box Truck','Trench Excavator','Back-Alley Shuttle','Parkade Pillar Run','Lunar Rover Recovery']);
  assert.equal(extraLevelAt(12),null);assert.equal(extraLevelAt(13).job.name,'Night Repo Grab');
  assert.equal(extraSiteConfig(0),null);assert.equal(extraSiteConfig(16).kind,'trench');
- assert.equal(extraSiteConfig(17).kind,'urban_alley');assert.equal(extraSiteConfig(18).kind,'urban_parkade');assert.equal(extraSiteConfig(19),null);
- assert.deepEqual(jobs.slice(13).map(j=>j.kind),['tow','flatbed','heavy','heavy','tow','tow']);
+ assert.equal(extraSiteConfig(17).kind,'urban_alley');assert.equal(extraSiteConfig(18).kind,'urban_parkade');assert.equal(extraSiteConfig(19).kind,'lunar_recovery');assert.equal(extraSiteConfig(20),null);
+ assert.deepEqual(jobs.slice(13).map(j=>j.kind),['tow','flatbed','heavy','heavy','tow','tow','tow']);
+});
+
+test('Lunar Rover Recovery is appended at dispatch 20 with lunar terrain and a clear recovery route',()=>{
+ const lunar=extraLevelAt(19);
+ assert.equal(lunar.job.name,'Lunar Rover Recovery');assert.equal(lunar.job.truck,'urban');assert.equal(lunar.job.kind,'tow');
+ assert.equal(extraSiteConfig(19).goals[0].z,23);
+ assert.ok(siteHeight(19,-11,-17)<siteHeight(19,0,-17),'cratered terrain sits below the route');
+ assert.equal(siteSurface(19,0,-20).name,'COMPACTED REGOLITH');
+ assert.ok(siteSurface(19,10,-20).traction<siteSurface(19,0,-20).traction,'loose regolith has lower traction');
+ assert.equal(lunar.site.gravityScale,.165,'lunar gravity is one sixth of Earth gravity');
+ const slope=siteSlope(19,6,-20),g=siteGravity(19,6,-20,1);
+ const expected=-9.81*.165*slope.x/(1+slope.x*slope.x+slope.z*slope.z);
+ assert.ok(Math.abs(g.x-expected)<1e-10,'lunar gravity scales the slope-driven forces for this site only');
+ assert.ok(Math.abs(g.x)<Math.abs(-9.81*slope.x/(1+slope.x*slope.x+slope.z*slope.z)),'lunar slope force is lower than Earth-normal force on the same slope');
+ const scene=new THREE.Scene(),site=createDispatchSite(THREE,scene,19);
+ assert.ok(site.ground);assert.ok(site.obstacles.length>=28);assert.ok(site.obstacles.filter(o=>o.label==='crater rim').length>=20,'crater rims are collision hazards distinct from scattered rocks');
+ assert.ok(scene.getObjectByName('Earth above the lunar horizon'));
+ assert.ok(scene.getObjectByName('disabled lunar rover at pickup'));
+ scene.traverse(o=>{if(o.geometry)assert.ok(o.geometry.attributes.position.array.every(Number.isFinite),o.name);});
+ assert.ok(site.obstacles.every(o=>Math.hypot(o.x,o.z-23)>o.r+1.6),'rocks stay clear of the depot goal');
 });
 
 test('Flooded Underpass restores the active car for its dispatch only',()=>{

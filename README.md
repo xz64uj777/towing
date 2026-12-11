@@ -6,7 +6,7 @@ Run your own towing and recovery operation in a mobile-first 3D simulator. Start
 
 Position your truck, operate the hydraulics, rig the recovery, watch cable tension and stability, and finish the dispatch to earn your payout. This is a hands-on equipment simulator: loading, securement, unloading and stowing matter as much as driving.
 
-**Current game: Build 1.11 — Urban Wrecker.** The browser version includes nineteen dispatches, seven playable trucks, separate career and test modes, touch and keyboard controls, and local progress saves. Development is ongoing, with gameplay feedback from the owner's hands-on testing.
+**Current game: Build 1.12 — Lunar Rover Recovery.** The browser version includes twenty dispatches, seven playable trucks, separate career and test modes, touch and keyboard controls, and local progress saves. Development is ongoing, with gameplay feedback from the owner's hands-on testing.
 
 ## Career and dispatches
 
@@ -37,6 +37,7 @@ In career mode, the next contract appears after a successful dispatch. Buy its a
 | 17 | Trench Excavator | Heavy Rotator | $5,200 |
 | 18 | Back-Alley Shuttle | Urban Wrecker | $2,100 |
 | 19 | Parkade Pillar Run | Urban Wrecker | $2,600 |
+| 20 | Lunar Rover Recovery | Urban Wrecker | $3,200 |
 
 Interstate Semi Jackknife leaves a folded tractor-trailer across a closed highway. The fifth wheel holds under a light pull and releases once the units are winched apart. Upright both and park each one on a shoulder so the travel lanes are clear. Crossing the guardrail fails the call.
 
@@ -47,6 +48,8 @@ Parking Garage Hang-Off is a car caught on an upper-deck parapet. The heavy rota
 Levels 4–7 now take place in a wooded ravine, a muddy lakeshore, a snowy freight terminal with ice, packed snow and cargo obstacles, and an elevated highway bridge over a river. Overturned vehicles now rest on their actual model envelope instead of a fixed height. The bridge has separate recovery bays for both casualties and an edge-failure rule. Old in-progress saves for redesigned dispatches restart the site while retaining career data.
 
 Back-Alley Shuttle and Parkade Pillar Run are two tight-access contracts assigned to the Urban Wrecker. The compact truck has a shorter wheelbase, quicker steering response and a lower governed speed than the standard wheel-lift truck. Both missions require careful wheel-lift towing through tight turns; marked bollard or column contacts can fail the dispatch. The parkade also has a slick painted turn.
+
+Lunar Rover Recovery sends the Urban Wrecker across a cratered lunar surface to retrieve a disabled rover. Rocks flank the marked route, and loose regolith offers less traction than its compacted track. Capture the rover on the wheel-lift and return to the habitat depot; the Earth above the horizon marks the setting.
 
 The quarry introduces tandem control: one winch per truck, switching operator tabs while the inactive cable holds its spool length. Both trucks can be driven independently and have their own parking brake and boom controls. Stop before switching; the inactive truck is parked automatically. Selecting an unrigged truck releases its brake for driving and switches to the chase camera. Connected or rigged trucks stay parked. Disconnect only the selected truck's cable before repositioning it. The medium has a fixed boom (raise/lower and telescope, no swing). Both trucks' positions and boom setups are saved. Both winches must take load before the exercise completes.
 
