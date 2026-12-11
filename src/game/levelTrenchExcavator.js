@@ -30,9 +30,16 @@ function buildSite(T,scene){
  geometry.translate(0,0,-40);
  const positions=geometry.getAttribute('position');
  for(let i=0;i<positions.count;i++)positions.setY(i,site.height(positions.getX(i),positions.getZ(i)));
- geometry.computeVertexNormals();
- const ground=make('trench terrain',geometry,mat(soil,1),0,0,0);
+ const colors=[];const dry=new T.Color(0x9b815c),cut=new T.Color(0x66503a);
+ for(let i=0;i<positions.count;i++){const x=positions.getX(i),z=positions.getZ(i),d=trenchDepth(x,z)/TRENCH_DEPTH;const color=dry.clone().lerp(cut,d).multiplyScalar(.91+.09*Math.sin(x*3.1+z*.9));colors.push(color.r,color.g,color.b);}
+ geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
+ const ground=make('trench terrain',geometry,mat(0xffffff,1,.0,{vertexColors:true}),0,0,0);
  ground.castShadow=false;
+ // Exposed cut layers and ramp markers stay outside the winching path.
+ for(const side of [-1,1])for(let z=-90;z<=-68;z+=4){
+  box('trench shoring timber',[.18,.32,2.5],[side*4.48,-.30,z],0x826341);
+  box('trench edge reflector',[.12,.12,.22],[side*5.3,.74,z],0xf2c85b);
+ }
  // Access road, spoil piles, shoring planks and a utility pipe.
  box('access road',[8,.04,60],[0,.01,-8],0x45494b);
  for(let z=20;z>-45;z-=8)flat('road centre dash',[.13,.02,3.2],[0,.04,z],0xe4dfc6);
@@ -53,6 +60,7 @@ function dressExcavator(T,pickup,scene){
  const yellow=0xe5a623,dark=0x25282a,steel=0x4a4f52;
  for(const x of [-1.2,1.2]){
   box('excavator track',[.85,.78,4.2],[x,.39,0],dark,g);
+  for(let z=-1.94;z<=1.95;z+=.28)box('track tread shoe',[.87,.055,.16],[x,.81,z],steel,g);
   for(const z of [-2.1,2.1]){const sp=make('track sprocket',new T.CylinderGeometry(.43,.43,.9,14),mat(0x3b4043,.6,.3),x,.43,z,g);sp.rotation.z=Math.PI/2;}
   for(const z of [-1.2,0,1.2]){const r=make('track roller',new T.CylinderGeometry(.26,.26,.95,12),mat(0x6a7276,.5,.4),x,.3,z,g);r.rotation.z=Math.PI/2;}
  }
