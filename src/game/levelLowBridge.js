@@ -30,7 +30,7 @@ const job={
 };
 const site={kind:'lowbridge',start:{x:0,z:-26},goals:[{x:0,z:-42,r:4.2}],bounds:{minX:-12,maxX:12,minZ:-100,maxZ:34}};
 
-let deckMesh=null;
+let deckMesh=null,clearanceBeam=null;
 function buildSite(T,scene){
  const {box,make,mat,flat}=kit(T,scene);
  const obstacles=[];
@@ -45,7 +45,12 @@ function buildSite(T,scene){
   obstacles.push({x:side*9.6,z:-64,r:1.1,label:'abutment'},{x:side*9.6,z:-56,r:1.1,label:'abutment'});
  }
  deckMesh=box('low bridge deck',[60,1.1,13],[0,4.6,-60],0x8c8d86);
- box('low bridge clearance beam',[14,.35,.3],[0,3.9,-53.4],0xe5b84a);
+ clearanceBeam=box('low bridge clearance beam',[14,.35,.3],[0,3.9,-53.4],0xe5b84a);
+ // Roadside warning markings, visible from the approach.
+ for(let x=-4.8;x<=4.8;x+=1.2)flat('clearance warning road stripe',[.55,.016,.24],[x,.061,-48],0xe5b84a);
+ for(const side of [-1,1])for(const z of [-65,-55]){
+  box('abutment reflector',[.13,.48,.18],[side*7.68,1.2,z],0xe5b84a);
+ }
  // Warning signs and cones before the bridge.
  box('low clearance sign',[1.4,.9,.1],[6.2,2.1,-45],0xe5b84a);box('sign pole',[.1,2,.1],[6.2,1,-45],0x66737e);
  for(const [x,z] of [[-4,-46],[-4,-44],[4,-46]]){
@@ -59,7 +64,7 @@ function createRuntime(T,scene,host,s,ctx){
  const hud=createLevelHud(host);
  // Put the underside of the deck a little below the roof so the truck is visibly wedged.
  const roof=new T.Box3().setFromObject(s.pickup).max.y;
- if(deckMesh)deckMesh.position.y=roof-BRIDGE_OVERLAP+.55;
+ if(deckMesh){deckMesh.position.y=roof-BRIDGE_OVERLAP+.55;if(clearanceBeam)clearanceBeam.position.y=deckMesh.position.y-.55+.175;}
  let tires=[0,0,0,0],selected=[false,false,false,false],damage=0,failed=false,freedNotified=false,lastZ=s.pickPos.z;
  const wheels=s.pickup.userData.wheels||[];
  const labels=['FRONT LEFT','FRONT RIGHT','REAR LEFT','REAR RIGHT'],short=['FL','FR','RL','RR'];
@@ -95,7 +100,7 @@ function createRuntime(T,scene,host,s,ctx){
    tires=[0,0,0,0];selected=[false,false,false,false];damage=0;failed=false;freedNotified=false;
    wheels.forEach(w=>w.scale.set(1,1,1));
   },
-  dispose(){hud.dispose();deckMesh=null;}
+  dispose(){hud.dispose();deckMesh=null;clearanceBeam=null;}
  };
 }
 export const lowBridgeLevel={job,site,buildSite,createRuntime};
