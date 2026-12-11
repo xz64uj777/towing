@@ -107,3 +107,12 @@ test('excavator terrain has a physical floor and downhill gravity on the ramp',a
  assert.ok(siteGravity(trench,0,-62).z<0);
  assert.equal(Math.abs(siteHeight(trench,0,-47)),0);
 });
+
+import {floodHeight,floodSurface} from './levelFloodedUnderpass.js';
+test('flood surface follows road and pond footprints with reduced traction',()=>{
+ const dry=floodSurface(0,23),road=floodSurface(3,-42),pond=floodSurface(11,-28);
+ assert.equal(dry.depth,0);assert.ok(road.depth>0);assert.ok(pond.depth>road.depth);
+ assert.ok(pond.traction<road.traction&&road.traction<dry.traction);
+ assert.ok(pond.drag>road.drag);assert.ok(floodHeight(11,-28)<floodHeight(2,-28));
+ assert.equal(floodSurface(30,-28).depth,0);
+});
