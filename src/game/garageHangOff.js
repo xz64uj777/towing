@@ -91,6 +91,15 @@ export function create(T,scene){
   addBox(T,scene,'deck parapet',[.28,.72,3.4],[DECK_EDGE_X-.14,DECK_Y+.4,z],0xb7bcc0,.75);
  }
  addBox(T,scene,'broken parapet stub',[.32,.4,.7],[DECK_EDGE_X-.16,DECK_Y+.28,-93.6],0xb7bcc0,.75);
+ // Paint the real edge and column faces without extending their collision envelope.
+ for(const column of COLUMNS){
+  addBox(T,scene,'column caution band',[.72,.22,.72],[column.x,DECK_Y+.8,column.z],0xe2b344,.8);
+ }
+ for(let z=-113;z<=-71;z+=2){
+  const edge=addBox(T,scene,'edge caution stripe',[.32,.012,1.1],[-.56,DECK_Y+.026,z],0xe2b344,.85);edge.castShadow=false;
+ }
+ // Dark under-deck structure gives the upper-level lift a readable height.
+ for(const z of [-112,-92,-72])addBox(T,scene,'lower concrete support',[.8,DECK_Y-.36,.8],[-10.8,(DECK_Y-.36)/2,z],0x777f83);
  addBox(T,scene,'back wall beam',[1.2,.42,46],[-11.3,7.15,-92],0x6a7176,.7);
  addBox(T,scene,'open-side fascia',[.2,.35,48],[DECK_EDGE_X-.1,DECK_Y-.18,-92],0xd0d4d6,.6);
  for(const x of [-8,-4])for(let z=-108;z<=-74;z+=6){
