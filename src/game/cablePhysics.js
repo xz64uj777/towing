@@ -27,6 +27,25 @@ export function cableLoad(distance,spool,pathSpeed,limit){
  const demand=stretch>0?Math.max(0,stretch*stiffness+pathSpeed*1000):0;
  return {tension:Math.min(limit,demand),strain:100*stretch/Math.max(1,spool),stalled:demand>=limit};
 }
+
+// Optional snap when a previously slack line first takes real load.
+// previousTension is the tension from the prior frame (pass 0 if unknown).
+// Returns the normal load result plus a `snap` flag for audio/visual feedback.
+export function cableLoadWithSnap(distance, spool, pathSpeed, limit, previousTension = 0) {
+  const base = cableLoad(distance, spool, pathSpeed, limit);
+  const wasSlack = previousTension < 900;
+  const nowTaut = base.tension > 2800;
+
+  if (wasSlack && nowTaut) {
+    return {
+      ...base,
+      tension: Math.min(limit, base.tension * 1.45),
+      snap: true
+    };
+  }
+  return { ...base, snap: false };
+}
+
 export function cableReelStep(spool,motor,baseSpeed,seconds,tension,limit,min=3,max=90){
  if(!motor||seconds<=0)return spool;
  const fraction=clamp(tension/limit,0,1);
