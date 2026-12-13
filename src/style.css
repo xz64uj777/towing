@@ -676,3 +676,18 @@
  .toolbar.menu-open .toolbar-panel{width:min(318px,calc(100vw - 18px - env(safe-area-inset-left) - env(safe-area-inset-right)))!important;max-height:calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important}
  .toolbar.menu-open .toolbar-panel button,.toolbar.menu-open .toolbar-panel select,.toolbar.menu-open .toolbar-panel .checkpoint-actions button{min-height:30px!important;font-size:10px!important}
 }
+
+/* Live dispatch checklist. The first unfinished step is the next job for the player. */
+.objective-card{position:absolute;z-index:3;left:14px;top:calc(78px + env(safe-area-inset-top));width:min(252px,calc(100% - 28px));padding:7px 9px;background:rgba(13,19,24,.86);border:1px solid rgba(255,255,255,.14);border-radius:10px;backdrop-filter:blur(8px);color:#e7eef3;text-align:left}
+.objective-toggle{display:flex;align-items:center;gap:6px;width:100%;padding:2px 0;background:transparent;border:0;color:inherit;text-align:left}
+.objective-toggle span{flex:1;font-size:8px;letter-spacing:1.4px;color:#8fe0b4;font-weight:800}
+.objective-toggle b{font-size:9px;color:#f2c45c;font-variant-numeric:tabular-nums}
+.objective-toggle i{font-size:12px;font-style:normal;color:#c2ccd4}
+.objective-card ol{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.objective-card li{display:flex;gap:5px;font-size:9px;line-height:1.3;color:#93a0aa}
+.objective-card li span{flex:1}
+.objective-card li.current{color:#ffe07a;font-weight:800}
+.objective-card li.done{color:#7cbf95}
+.objective-card.failed .objective-toggle span{color:#ff9f8a}
+@media(max-width:520px){.objective-card{top:calc(74px + env(safe-area-inset-top));left:8px;width:min(216px,calc(100% - 96px));padding:6px 7px}.objective-card li{font-size:8px}}
+@media(max-height:430px){.objective-card{top:calc(58px + env(safe-area-inset-top));width:min(200px,calc(100% - 96px))}}

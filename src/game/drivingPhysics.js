@@ -1,8 +1,9 @@
 // Game-tuned vehicle controls, not real truck performance specifications.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function steeringStep(previous,input,sensitivity,speed,dt,heavy=false,urban=false){
- const profile=urban?{max:.82,falloff:.46,rate:3.6}:heavy?{max:.49,falloff:.35,rate:1.25}:{max:.62,falloff:.35,rate:2.5};
- const max=profile.max-Math.min(profile.falloff,Math.abs(speed)/22*profile.falloff);
+ // Quicker steering: more lock at road speed and a faster turn-in for every rig.
+ const profile=urban?{max:.82,falloff:.44,rate:3.9}:heavy?{max:.52,falloff:.30,rate:1.8}:{max:.66,falloff:.30,rate:3.8};
+ const max=profile.max-Math.min(profile.falloff,Math.abs(speed)/24*profile.falloff);
  const target=clamp(input*sensitivity,-1,1)*max;
  const change=profile.rate*Math.max(0,dt);
  return previous+clamp(target-previous,-change,change);

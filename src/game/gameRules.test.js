@@ -1078,3 +1078,110 @@ test('stronger casualty side grip resists lateral pull without slowing straight 
  assert.deepEqual(received,{kind:'urban-clearance',strikes:1,failed:false});
  delete saved.specialist;restoreRecoverySave(fresh,saved,checkpointVector);assert.equal(received,undefined);
  });
+import {cableOverloadStep,cableParted,tipOverStep,truckTipped,TIP_WARNING,addDispatchDamage} from './gameRules.js';
+import {dispatchObjectives,objectiveProgress} from './dispatchObjectives.js';
+
+test('dispatch checklist follows the tow and flatbed sequence',()=>{
+ const tow=dispatchObjectives('tow',{});
+ assert.deepEqual(tow.map(step=>step.id),['capture','secure','deliver']);
+ assert.equal(objectiveProgress(tow).current,0);
+ const loaded=dispatchObjectives('tow',{loaded:true,strapped:true});
+ assert.deepEqual(loaded.map(step=>step.done),[true,true,false]);
+ assert.equal(objectiveProgress(loaded).next.id,'deliver');
+ const flatbed=dispatchObjectives('flatbed',{rampReady:true,loaded:true});
+ assert.deepEqual(flatbed.map(step=>step.done),[true,true,false,false,false]);
+});
+
+test('a finished later milestone clears the steps before it',()=>{
+ const heavy=dispatchObjectives('heavy',{reached:true});
+ assert.deepEqual(heavy.map(step=>step.done),[true,true,true,true]);
+ assert.equal(objectiveProgress(heavy).complete,true);
+ const partial=dispatchObjectives('heavy',{hooked:true});
+ assert.deepEqual(partial.map(step=>step.done),[true,true,false,false]);
+});
+
+test('the heavy checklist asks for riggers, a line, righting and the zone',()=>{
+ const idle=dispatchObjectives('heavy',{parked:true,riggers:true,boom:true,lines:1});
+ assert.deepEqual(idle.map(step=>step.done),[true,true,false,false]);
+ assert.equal(objectiveProgress(idle).next.label,'Winch the casualty back onto its wheels');
+ const upright=dispatchObjectives('heavy',{upright:true});
+ assert.deepEqual(upright.map(step=>step.done),[true,true,true,false]);
+});
+
+test('unknown dispatch kinds fall back to a short rig and move checklist',()=>{
+ const steps=dispatchObjectives('bridge',{lines:1});
+ assert.deepEqual(steps.map(step=>step.id),['rig','zone']);
+ assert.equal(steps[0].done,true);
+ assert.equal(objectiveProgress(steps).current,1);
+ assert.deepEqual(dispatchObjectives('bridge',{}).length,2);
+});
+
+test('cables wear above 95% of their rating and cool down below it',()=>{
+ assert.equal(cableOverloadStep(0,39900,42000,1),0);
+ assert.equal(cableOverloadStep(0,30000,42000,1),0);
+ assert.ok(cableOverloadStep(0,42000,42000,1)>0);
+ assert.ok(cableOverloadStep(0,44100,42000,1)>cableOverloadStep(0,42000,42000,1));
+ assert.ok(cableOverloadStep(.4,30000,42000,.5)<.4);
+ assert.equal(cableOverloadStep(.1,30000,42000,1),0);
+ assert.equal(cableOverloadStep(0,NaN,42000,1),0);
+ assert.equal(cableOverloadStep(0,42000,0,1),0);
+});
+
+test('a sustained full-load pull parts the cable within seconds',()=>{
+ let wear=0;
+ for(let i=0;i<240&&!cableParted(wear);i++)wear=cableOverloadStep(wear,42000,42000,1/120);
+ assert.equal(cableParted(wear),true);
+ assert.equal(cableParted(.99),false);
+});
+
+test('a rig tips only when the load holds its support past the limit',()=>{
+ assert.equal(tipOverStep(0,1.35,1,false),0);
+ assert.equal(tipOverStep(0,1,1,true),0);
+ assert.ok(tipOverStep(0,1.35,1,true)>TIP_WARNING);
+ assert.ok(tipOverStep(.8,.9,1,true)<.8);
+ assert.equal(truckTipped(tipOverStep(0,1.35,1,true)),false);
+ let risk=0;
+ for(let i=0;i<240&&!truckTipped(risk);i++)risk=tipOverStep(risk,1.35,1/120,true);
+ assert.equal(truckTipped(risk),true);
+ assert.equal(tipOverStep(0,NaN,1,true),0);
+});
+
+test('repair damage is added in dollars and never exceeds the dispatch pay',()=>{
+ assert.equal(addDispatchDamage(0,225,800),225);
+ assert.equal(addDispatchDamage(700,225,800),800);
+ assert.equal(addDispatchDamage(100,50,800),150);
+ assert.equal(addDispatchDamage(-50,10,100),10);
+ assert.equal(addDispatchDamage(0,-10,100),0);
+});
+
+import {rockImpactDamage,pitGrip,sunkInPit,ROCK_STRIKE_MIN_SPEED,ROCK_STRIKE_MAX_DAMAGE} from './siteHazards.js';
+import {RAVINE_SINKHOLES,ravineSinkholeDepth} from './levelFourTerrain.js';
+import {steeringStep as quickerSteering} from './drivingPhysics.js';
+
+test('a fast rock strike costs damage and a slow nudge does not',()=>{
+ assert.equal(rockImpactDamage(0),0);
+ assert.equal(rockImpactDamage(ROCK_STRIKE_MIN_SPEED),0);
+ assert.ok(rockImpactDamage(6)>0);
+ assert.ok(rockImpactDamage(20)>rockImpactDamage(8));
+ assert.ok(rockImpactDamage(20)<=ROCK_STRIKE_MAX_DAMAGE);
+ assert.equal(rockImpactDamage(NaN),0);
+});
+
+test('a sinkhole lowers the ravine floor and holds a slow rig',()=>{
+ for(const hole of RAVINE_SINKHOLES){
+  assert.ok(ravineSinkholeDepth(hole.x,hole.z)>1.8);
+  assert.ok(levelFourHeight(hole.x,hole.z)<levelFourHeight(hole.x+hole.r+2,hole.z)-1.4);
+  assert.equal(ravineSinkholeDepth(hole.x+hole.r+2,hole.z),0);
+ }
+ assert.equal(pitGrip(0),1);
+ assert.ok(pitGrip(2)<.3);
+ assert.equal(sunkInPit(2.4,0),true);
+ assert.equal(sunkInPit(2.4,3),false);
+ assert.equal(sunkInPit(.2,.2),false);
+});
+
+test('steering reaches more lock sooner',()=>{
+ assert.ok(quickerSteering(0,1,1,10,.1,false)>.3);
+ assert.ok(quickerSteering(0,1,1,0,.25,false)>=.6);
+ assert.ok(quickerSteering(.4,1,1,20,1,true)<.4);
+});
