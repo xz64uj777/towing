@@ -213,3 +213,28 @@ export function addOffroadBody(T,body,color){
  }
  return body;
 }
+
+// Lunar service kit for the recovery truck: white hull panels, gold thermal
+// foil, a dish mast and a light bar. Visual only; wheels and boom stay stock.
+export function addLunarRoverKit(T,body,{scale=1}={}){
+ const S=scale,root=new T.Group();root.name='lunar rover kit';body.add(root);
+ const hull=material(T,0xe6e7e0,.56,.12),foil=material(T,0xd7a84b,.36,.68),frame=material(T,0x2b3237,.78,.18),lamp=material(T,0xf6f3d8,.28,.05);
+ const P=(n,size,pos,m)=>box(T,root,n,size.map(v=>v*S),pos.map(v=>v*S),m);
+ for(const side of [-1,1]){
+  P('lunar hull side panel',[.05,.52,2.10],[side*.905,1.30,-1.50],hull);
+  P('lunar gold foil blanket',[.05,.40,1.55],[side*.965,1.26,.70],foil);
+  P('lunar cage post',[.06,.62,.06],[side*.80,2.58,-2.90],frame);
+  P('lunar cage post',[.06,.62,.06],[side*.80,2.58,.10],frame);
+  P('lunar service box',[.34,.40,1.55],[side*.70,1.34,1.30],frame);
+  P('lunar marker lamp',[.16,.10,.10],[side*.84,1.62,-3.00],lamp);
+ }
+ P('lunar cab sun shield',[1.92,.06,2.16],[0,2.30,-1.02],hull);
+ P('lunar roof rack rails',[.08,.10,2.20],[.74,2.34,-1.04],frame);
+ P('lunar roof rack rails',[.08,.10,2.20],[-.74,2.34,-1.04],frame);
+ P('lunar gold foil bonnet pad',[1.30,.05,.92],[0,1.82,-2.42],foil);
+ P('lunar light bar',[1.26,.11,.13],[0,2.38,-2.94],lamp);
+ P('lunar antenna mast',[.035,1.05,.035],[.60,2.86,-.95],frame);
+ P('lunar mission plate',[.44,.16,.04],[.52,1.55,-3.02],foil);
+ const dish=mesh(T,root,'lunar antenna dish',new T.SphereGeometry(.20*S,12,8),hull,[.60*S,3.42*S,-.95*S]);dish.scale.set(1,.34,1);
+ return root;
+}

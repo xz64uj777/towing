@@ -16,13 +16,17 @@ export function lunarWinchLoad(strain){
 }
 let stormIntensity=0;
 export function setLunarStormIntensity(value){stormIntensity=Math.max(0,Math.min(1,Number(value)||0));}
-const craters=[[-11,-17,5.2,1.35],[10,-28,6.4,1.65],[-13,-43,5.8,1.25],[11,-51,7.2,1.8],[1,-7,4.4,.85]];
+// Deep craters with a steep wall, so the lip is a real drop and not a dish.
+const craters=[[-11,-17,5.2,3.1],[10,-28,6.4,3.6],[-13,-43,5.8,2.9],[11,-51,7.2,3.9],[1,-7,4.4,2.2]];
+// Metres the crater bowl lowers the ground at this point (0 outside every crater).
+export const lunarCraterDrop=(x,z)=>craters.reduce((sum,[cx,cz,r,d])=>{const q=Math.hypot(x-cx,z-cz)/r;return sum+d*(1-smooth(.58,1.0,q));},0);
 const height=(x,z)=>{
- // Keep the marked recovery corridor gently rolling; bowl-shaped craters sit off-route.
+ // Keep the marked recovery corridor gently rolling; deep craters sit off-route.
  const route=1-smooth(3.5,7,Math.abs(x));
  const rough=.12*Math.sin(x*.57+z*.31)+.08*Math.cos(x*.34-z*.47);
- const bowls=craters.reduce((sum,[cx,cz,r,d])=>{const q=Math.hypot(x-cx,z-cz)/r;return sum+d*(1-smooth(.48,1.08,q));},0);
- return .04+rough*(1-route)-bowls*(1-route);
+ // A low raised rim reads as broken rock, not a circle, and marks the edge.
+ const rim=craters.reduce((sum,[cx,cz,r])=>{const q=Math.hypot(x-cx,z-cz)/r,k=(q-1.02)/.15;return sum+.30*Math.exp(-k*k);},0);
+ return .04+rough*(1-route)+(rim-lunarCraterDrop(x,z))*(1-route);
 };
 const surface=(x,z)=>{
  const route=Math.abs(x)<4.7&&z<5&&z>-54;
@@ -38,7 +42,7 @@ const site={kind:'lunar_recovery',gravityScale:.165,start:{x:0,z:9},goals:[{x:0,
 
 function buildSite(T,scene){
  const {mat,make,box,flat}=kit(T,scene),obstacles=[];
- const base=mat(0x77766f,1),regolith=mat(0x928a7a,.98),routeMat=mat(0xaaa18c,.96),rock=mat(0x514f4a),white=mat(0xe2dfd1),gold=mat(0xd7a84b),dark=mat(0x343a3c);
+ const base=mat(0x77766f,1),regolith=mat(0x928a7a,.98),routeMat=mat(0xaaa18c,.96),rock=mat(0x514f4a),stoneMat=mat(0x6f6a60,.98),white=mat(0xe2dfd1),gold=mat(0xd7a84b),dark=mat(0x343a3c);
  const geo=new T.PlaneGeometry(118,112,96,92);geo.rotateX(-Math.PI/2);geo.translate(0,0,-12);
  const pos=geo.attributes.position,colors=[];const darkC=new T.Color(0x726c62),lightC=new T.Color(0xa79e8c);
  for(let i=0;i<pos.count;i++){
@@ -62,8 +66,14 @@ function buildSite(T,scene){
  const cloud=make('Earth cloud band',new T.TorusGeometry(2.95,.10,5,28),earthCloud,-26,21,-43);cloud.rotation.x=.36;cloud.scale.set(1,1,.35);
  // Crater rims and a rock field flank the route without closing the drive line or pickup.
  for(const [cx,cz,r] of craters){
-  const rimRadius=r*.77;
-  const rim=make('low crater rim',new T.TorusGeometry(rimRadius,.23,6,28),mat(0x777166),cx,height(cx,cz)+.10,cz);rim.rotation.x=Math.PI/2;rim.scale.set(1,.82,1);
+  const rimRadius=r*1.02;
+  // Broken stone rim instead of a smooth ring. The stones follow the raised lip.
+  for(let i=0;i<20;i++){
+   const angle=i/20*Math.PI*2+((i*37)%13)*.04,spread=1+((i*53)%19)/100-.09;
+   const x=cx+Math.cos(angle)*rimRadius*spread,z=cz+Math.sin(angle)*rimRadius*spread,s=.30+((i*29)%40)/100;
+   const stone=make('crater rim stone',new T.DodecahedronGeometry(1,0),stoneMat,x,height(x,z)+s*.22,z);
+   stone.scale.set(s*1.6,s*.75,s*1.05);stone.rotation.set(.2+i*.7,i*.9,i*.35);
+  }
   // The rim is a distinct marked hazard: contact at the edge counts like a rock strike.
   // Four coarse collision points prevent a dense ring of overlapping strike triggers.
   for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5]){

@@ -7,7 +7,7 @@ import {roofOverlap,isWedged,deflateStep,wedgeStep,BRIDGE_WEDGE_Z,BRIDGE_SLACK,B
 import {trenchDepth,uprightFraction,isUpright,TRENCH_DEPTH,TRENCH_START_ROLL} from './levelTrenchExcavator.js';
 import {registerExtraLevels,extraLevelAt,extraSiteConfig,prepareExtraSite,EXTRA_LEVELS} from './extraLevels.js';
 import {siteHeight,siteSurface,siteSlope,siteGravity,createDispatchSite} from './dispatchSites.js';
-import {lunarStormIntensityAt,lunarWinchLoad,setLunarStormIntensity} from './levelLunarRecovery.js';
+import {lunarStormIntensityAt,lunarWinchLoad,setLunarStormIntensity,lunarCraterDrop} from './levelLunarRecovery.js';
 
 test('night repo: quiet driving calms the owner, speeding near the house raises the alert',()=>{
  assert.ok(nightNoiseRate({speed:1,throttle:.2,hydraulic:false,distanceToHouse:10})<0);
@@ -90,6 +90,18 @@ test('Lunar Rover Recovery is appended at dispatch 20 with lunar terrain and a c
  assert.ok(scene.getObjectByName('disabled lunar rover at pickup'));
  scene.traverse(o=>{if(o.geometry)assert.ok(o.geometry.attributes.position.array.every(Number.isFinite),o.name);});
  assert.ok(site.obstacles.every(o=>Math.hypot(o.x,o.z-23)>o.r+1.6),'rocks stay clear of the depot goal');
+});
+
+test('lunar craters are deep holes with a rocky lip, not smooth rings',()=>{
+ assert.ok(lunarCraterDrop(-11,-17)>2.5,'a crater centre drops several metres below the route');
+ assert.ok(lunarCraterDrop(10,-28)>2.5);
+ assert.equal(lunarCraterDrop(-11+5.2+3,-17),0,'the ground is flat outside the crater');
+ assert.ok(siteHeight(19,-11,-17)<-2,'the truck drops into the crater floor');
+ assert.ok(siteHeight(19,-11,-17)<siteHeight(19,-11,-17+5.3),'the crater floor sits below its rim');
+ const scene=new THREE.Scene();createDispatchSite(THREE,scene,19);
+ assert.equal(scene.getObjectByName('low crater rim'),undefined,'the smooth torus ring around each crater is gone');
+ let stones=0;scene.traverse(o=>{if(o.name==='crater rim stone')stones++;});
+ assert.ok(stones>=60,'broken stone lines the crater lip');
 });
 
 test('Lunar Rover Recovery adds cable-strain feedback and timed dust that only affects lunar traction',()=>{

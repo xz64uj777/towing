@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {levelFourHeight,levelFourSlope,levelFourDownhillAcceleration,LEVEL_FOUR_STAGING,ravineSinkholeDepth} from './levelFourTerrain.js';
 import {createLevelFourScene} from './levelFourScene.js';
+import {lunarCraterDrop} from './levelLunarRecovery.js';
 import {modelRollHull,rollContactOffset,recoveryRollStep,terrainContactHeight} from './rollContact.js';
 import {resolveVehicleContact,wheelLiftContactRear} from './vehicleContact.js';
 import {TANDEM_SITE_INDEX,TANDEM_HELPER,isSupportLine,lineLimit,tandemComplete,noteTandemUse,switchTandemControl,migrateJobIndex,controlledTruck,lineOwner,ownerHasCable,linePowerReady,stopTruckInputs,makeHelperState,stepHelper,tandemDriveBlock} from './tandemRecovery.js';
@@ -24,7 +25,7 @@ import {supportReaction,supportState,SUPPORT_PADS,supportWrench,outriggerLoads,p
 import {ditchContactPose,ditchGroundStep,groundCableDelta} from './ditchPhysics.js';
 import {surfaceMap,reflectionSky,addRoadsideDetails,addIntegratedChassis} from './visualQuality.js';
 import {addRotatorBody,detailRotatorRig} from './heavyRotatorModel.js';
-import {addFleetBody,addOffroadBody,detailMediumRig,detailCarrierDeck} from './fleetModels.js';
+import {addFleetBody,addOffroadBody,detailMediumRig,detailCarrierDeck,addLunarRoverKit} from './fleetModels.js';
 import {steeringStep,brakeStep,chassisGrade,cameraGroundClearance} from './drivingPhysics.js';
 import { canCompleteJob, minimapX, minimapY, wheelLiftCaptureReady, wheelLiftMotionReady, wheelLiftLockReady, wheelLiftStrapReady, wheelLiftTransportReady, winchLoadBand, stopWinchCoast, canPowerBothRecoveryLines, parkingBrakeForRiggers, cameraPresetPose, recoveryYawMoment, recoveryYawStep, cableOverloadStep, cableParted, tipOverStep, truckTipped, TIP_WARNING, addDispatchDamage } from './gameRules.js';
 import {rockImpactDamage,pitGrip,sunkInPit} from './siteHazards.js';
@@ -169,7 +170,7 @@ function box(parent,name,size,pos,color,opts={}) {
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(...size),new THREE.MeshStandardMaterial({color,roughness:opts.roughness??.78,metalness:opts.metalness??.08}));
   mesh.name=name; mesh.position.set(...pos); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
 }
-function makeVehicle(scene,{name,color,pos,scale=1,kind='pickup'}) {
+function makeVehicle(scene,{name,color,pos,scale=1,kind='pickup',rover=false}) {
   const root=new THREE.Group(); root.name=name; root.position.copy(pos); scene.add(root);
   const body=new THREE.Group(); root.add(body);
   const tracked=kind==='hercules'||kind==='abrams';
@@ -182,6 +183,7 @@ function makeVehicle(scene,{name,color,pos,scale=1,kind='pickup'}) {
     addIntegratedChassis(THREE,body,{kind,scale,color,railsOnly:true});
     if(kind==='rotator')addRotatorBody(THREE,body,{scale,color});
     else addFleetBody(THREE,body,{kind,scale,color});
+    if(rover)addLunarRoverKit(THREE,body,{scale});
   }
   const wheels=[],tireBands=[],tireMap=surfaceMap(THREE,16,1,65,'tire');
   const axlePositions=offroad?[-2.75,-1.27,1.33,2.80]:urban?[-1.36,1.36]:[-1.55,1.55];
@@ -415,7 +417,8 @@ export default function TowingGame(){
   for(let z=-120;z<40;z+=8){const dash=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,3.4),new THREE.MeshBasicMaterial({color:0xe4dfc6}));dash.position.set(0,.06,z);scene.add(dash);}
   }
   const type=FLEET.find(t=>t.id===careerRef.current.selected)||FLEET[0];
-  const truck=makeVehicle(scene,{name:'wrecker',kind:type.id,color:type.color,pos:V(site?.start.x??0,0,ravineStartZ),scale:type.id==='rotator'?1.13:type.id==='offroad'?1.24:1});
+  const lunarTruck=site?.kind==='lunar_recovery';
+  const truck=makeVehicle(scene,{name:'wrecker',kind:type.id,color:lunarTruck?0xe9eae2:type.color,rover:lunarTruck,pos:V(site?.start.x??0,0,ravineStartZ),scale:type.id==='rotator'?1.13:type.id==='offroad'?1.24:1});
   const tools=type.tools;truck.userData.bed.visible=tools.includes('bed');
    if(type.id==='flatbed'){
      for(const wheel of truck.userData.wheels)if(wheel.position.z>0)wheel.position.z=3.65;
@@ -588,9 +591,10 @@ export default function TowingGame(){
     s.rockCool=Math.max(0,(s.rockCool??0)-h);
     const forward=V(Math.sin(s.yaw),0,-Math.cos(s.yaw));const right=V(Math.cos(s.yaw),0,Math.sin(s.yaw));
     const truckSurface=surfaceAt(s.pos);
-    const sinkDepth=levelFour?ravineSinkholeDepth(s.pos.x,s.pos.z):0;
+    const lunarCrater=site?.kind==='lunar_recovery';
+    const sinkDepth=levelFour?(lunarCrater?lunarCraterDrop(s.pos.x,s.pos.z):ravineSinkholeDepth(s.pos.x,s.pos.z)):0;
     if(levelFour&&sunkInPit(sinkDepth,s.vel.length())){
-      if(!s.pitNotice){s.pitNotice=true;setNotice('SINKHOLE: the rig is in the pit. Anchor a winch line on firm ground and pull it out.');}
+      if(!s.pitNotice){s.pitNotice=true;setNotice(lunarCrater?'CRATER: the rig has dropped to the crater floor. Anchor a winch line on firm ground and pull it out.':'SINKHOLE: the rig is in the pit. Anchor a winch line on firm ground and pull it out.');}
     }else if(s.pitNotice&&sinkDepth<=.05)s.pitNotice=false;
     // Ordinary driving and grounded winching have no unconstrained vertical velocity.
     s.vel.y=0;
