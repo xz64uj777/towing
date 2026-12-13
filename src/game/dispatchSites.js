@@ -131,7 +131,7 @@ export function createDispatchSite(T,scene,i){
   for(let n=0;n<21;n++){
    const x=(n%2?1:-1)*(15+Math.sin(n*4.6)*6),z=-72-n*4.05,r=.45+(n%4)*.21;
    const mesh=make('desert boulder',new T.DodecahedronGeometry(r,0),rock,x,desertHeight(x,z)+.2,z);mesh.rotation.y=n;
-   obstacles.push({x,z,r});
+   obstacles.push({x,z,r,hard:true});
   }
   const bark=mat(0x756048),green=mat(0x536340),leaf=new T.SphereGeometry(1,8,4);
   for(const [x,z] of [[-9,-70],[9,-71],[-19,-92],[23,-141]]){
@@ -203,7 +203,7 @@ export function createDispatchSite(T,scene,i){
   for(const [x,z,r] of boulders){
    const obstacle=make('woodland trail boulder',rock,stone,x,siteHeight(i,x,z)+r*.26,z);
    obstacle.scale.set(r,r*.67,r*.85);obstacle.rotation.y=x*.35;
-   obstacles.push({x,z,r});
+   obstacles.push({x,z,r,hard:true});
   }
   const timber=mat(0x746048),reflector=mat(0xffda79);
   const posts=[[2,-67],[14,-67],[5,-113],[17,-113]];

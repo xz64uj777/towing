@@ -1,4 +1,4 @@
-import {levelFourHeight,levelFourSlope} from './levelFourTerrain.js';
+import {levelFourHeight,levelFourSlope,RAVINE_SINKHOLES} from './levelFourTerrain.js';
 import {surfaceMap} from './visualQuality.js';
 
 // Self-contained Level 4 scenery. All visible slopes come from the heightfield
@@ -91,7 +91,7 @@ export function createLevelFourScene(THREE,scene){
   const y=levelFourHeight(x,z),r=.4+(i%5)*.21;
   const m=create(new THREE.IcosahedronGeometry(r,0),rockMat,x,y+r*.25,z,'Ravine rock');
   m.scale.set(1.35,.7+.12*(i%3),.85);m.rotation.y=i*.91;
-  if(x>-28&&x<-13&&z<-45&&z>-88)obstacles.push({x,z,r:r*.95});
+  if(x>-28&&x<-13&&z<-45&&z>-88)obstacles.push({x,z,r:r*.95,hard:true});
  }
  for(let i=0;i<12;i++){
   const x=-10-i*1.9,z=-83+(i*7%34),y=levelFourHeight(x,z);
@@ -114,6 +114,31 @@ export function createLevelFourScene(THREE,scene){
    const base=levelFourHeight(x,z),radius=.55+(i%5)*.24;
    const ledge=create(new THREE.DodecahedronGeometry(radius,0),ledgeMat,x,base+.12,z,'Exposed layered cliff rock');
    ledge.scale.set(1.4,.58,.8);ledge.rotation.y=(i%7)*.39;
+ }
+ // Outcrops close to the recovery line: a careless pass hits one and costs damage.
+ for(const [x,z,r] of [[-11.6,-56,1.05],[-28.5,-82,1.2],[-6.9,-96,1.0],[-31,-58,1.1]]){
+  const y=levelFourHeight(x,z);
+  const outcrop=create(new THREE.DodecahedronGeometry(r,0),cliffFaceMat,x,y+r*.18,z,'Breakaway rock outcrop');
+  outcrop.scale.set(1.15,.86,1.0);outcrop.rotation.y=x*.4;
+  obstacles.push({x,z,r:r*.9,hard:true});
+ }
+ // Sinkhole rims are marked so the collapse reads from the driver's seat.
+ const hazardMat=new THREE.MeshStandardMaterial({color:0xe0892c,roughness:.7});
+ const hazardBand=new THREE.MeshStandardMaterial({color:0xe9e4d6,roughness:.9});
+ for(const hole of RAVINE_SINKHOLES){
+  for(let i=0;i<6;i++){
+   const a=i*Math.PI/3+.4,x=hole.x+Math.sin(a)*(hole.r+.55),z=hole.z+Math.cos(a)*(hole.r+.55);
+   const y=levelFourHeight(x,z);
+   create(new THREE.CylinderGeometry(.10,.13,.86,8),hazardMat,x,y+.43,z,'Sinkhole edge marker');
+   create(new THREE.BoxGeometry(.24,.13,.24),hazardBand,x,y+.72,z,'Sinkhole reflective band');
+  }
+  // Broken slabs around the rim make the collapse look recent.
+  for(let i=0;i<5;i++){
+   const a=i*1.257,x=hole.x+Math.sin(a)*(hole.r*.98),z=hole.z+Math.cos(a)*(hole.r*.98);
+   const y=levelFourHeight(x,z)+.12,r=.42+(i%3)*.16;
+   const slab=create(new THREE.DodecahedronGeometry(r,0),rockMat,x,y,z,'Collapsed sinkhole slab');
+   slab.scale.set(1.3,.44,.9);slab.rotation.y=i*.8;
+  }
  }
  // Loose deadwood collected on the riverbed and beneath the broken rail.
  for(let i=0;i<16;i++){

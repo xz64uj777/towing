@@ -75,6 +75,8 @@ Direct dispatch links select that job in your local career. Use the main play li
 
 **Keyboard:** W/S or Up/Down to drive and reverse; A/D or Left/Right to steer; R for the standard winch, subject to equipment interlocks; H toggles the standard non-flatbed hook. Use the equipment panel for heavy Line A/B controls, rollback loading and hydraulic operations.
 
+The **NEXT STEP** card at the top left lists the live steps for the current dispatch. It reads the same state that finishes the job, so the highlighted step is always the next thing to do, and finished steps get a tick. Tap the header to fold or open it. The card replaces the long written walkthrough; **MENU → CONTROLS** now holds only the controls summary.
+
 ## Fleet and equipment
 
 ### Light Wheel-Lift
@@ -104,6 +106,7 @@ A dedicated heavy-duty body with dual rear tires, a rotating telescoping boom an
 - 1:1 lines or a simulated 2:1 moving block.
 - Independent vehicle targeting in the two-vehicle rescue.
 - Cable tension, strain, overload stall, chassis grip and pad-contact/stability feedback.
+- A line held above 95% of its rating wears in the meter, parts, and adds repair damage. A rig held past its support limit tips over, fails the dispatch and must be restarted.
 
 Deploy riggers and engage the parking brake before powering the heavy winches. Watch the load indicators and vehicle roll angle while bringing the wrecks upright into the recovery zone.
 
@@ -113,6 +116,8 @@ Deploy riggers and engage the parking brake before powering the heavy winches. W
 - Cable spring/damper loading, load-dependent winch speed, redirected forces and tension-dependent visual cable sag.
 - Vehicle yaw and rollover response, heavy-truck suspension response, and load distribution across individual outrigger pads.
 - Manual equipment interlocks, simulated rollback collision and payout deductions.
+- A live dispatch checklist for every job family, with cable-wear, tip-over and repair-damage consequences.
+- Recovery bays marked with painted edges and cones instead of glowing rings, plus sinkholes that hold a rig until it is winched out and rock outcrops that add repair damage at speed.
 - Dedicated procedural 3D bodies for each truck and disabled vehicle type, textured terrain, multiple camera views, engine/winch/hydraulic sounds and configurable controls.
 
 The game uses simplified, game-tuned physics. It is **not real-world towing or rigging training**, and its simulated load values, equipment capacities and operating sequences must not be used as field guidance.

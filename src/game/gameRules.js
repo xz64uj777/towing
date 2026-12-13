@@ -18,6 +18,29 @@ export function wheelLiftCaptureReady({leftError,rightError,facing,height}) {
   leftError<=1.05&&rightError<=1.05&&facing>=.60&&height<.38;
 }
 
+// A synthetic cable wears out above 95% of its rating and parts at full wear.
+// Below the band it cools down, so a short spike is survivable.
+export function cableOverloadStep(wear,load,limit,seconds){
+ if(![wear,load,limit,seconds].every(Number.isFinite)||limit<=0||seconds<=0)return 0;
+ const share=load/limit;
+ if(share<.95)return Math.max(0,wear-seconds*.60);
+ return Math.min(1,wear+((share-.95)/.05)*seconds*.55);
+}
+export const cableParted=wear=>Number.isFinite(wear)&&wear>=1;
+export const TIP_WARNING=.55;
+
+// A rig on outriggers tips when its support stays past the stability limit
+// while a winch pulls. Releasing the load recovers the risk over a few seconds.
+export function tipOverStep(risk,ratio,seconds,engaged){
+ if(!engaged||![risk,ratio,seconds].every(Number.isFinite)||seconds<=0)return 0;
+ if(ratio<=1)return Math.max(0,risk-seconds*.55);
+ return Math.min(1,risk+(ratio-1)*seconds*2.2);
+}
+export const truckTipped=risk=>Number.isFinite(risk)&&risk>=1;
+
+// Repair damage is charged in dollars and never exceeds the dispatch pay.
+export const addDispatchDamage=(damage,amount,pay)=>Math.max(0,Math.min(Math.max(0,pay),Math.max(0,damage)+Math.max(0,amount)));
+
 // Tension in kN against the game's rated winch capacity.
 export function winchLoadBand(tension,limit){const fraction=Number.isFinite(tension)&&Number.isFinite(limit)&&limit>0?Math.max(0,Math.min(1,tension/limit)):0;return {fraction,level:fraction>=.85?'danger':fraction>=.60?'warning':'normal'};}
 export const poweredWinchForce=(active,force)=>active&&Number.isFinite(force)?Math.max(0,force):0;
