@@ -54,3 +54,21 @@ export function suspensionStep(previous,acceleration,sideAcceleration,support,se
  const heave=rigged?-.035*Math.min(1.5,support?.ratio??0):-.015*Math.min(3,Math.abs(acceleration)+Math.abs(sideAcceleration));
  return {pitch:previous.pitch+(pitch-previous.pitch)*a,roll:previous.roll+(roll-previous.roll)*a,heave:previous.heave+(heave-previous.heave)*a};
 }
+
+// Visual helpers for outrigger readability.
+// Returns a hex color based on how hard a single pad is working relative to average.
+export function padLoadColor(padLoad, averageLoad) {
+  if (!Number.isFinite(padLoad) || averageLoad <= 0) return 0x44cc66; // green
+  const ratio = padLoad / averageLoad;
+  if (ratio > 1.45) return 0xff3333; // red
+  if (ratio > 1.15) return 0xffaa22; // amber
+  return 0x44cc66; // green
+}
+
+// Small downward offset (meters) to sell compression under load.
+// Keep it subtle so it does not fight the real contact height.
+export function padCompression(padLoad, averageLoad, maxDrop = 0.035) {
+  if (!Number.isFinite(padLoad) || averageLoad <= 0) return 0;
+  const ratio = Math.min(2.2, padLoad / averageLoad);
+  return Math.max(0, (ratio - 0.85) * maxDrop * 0.7);
+}
