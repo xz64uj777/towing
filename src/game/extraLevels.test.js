@@ -87,7 +87,7 @@ test('Lunar Rover Recovery is appended at dispatch 20 with lunar terrain and a c
  const scene=new THREE.Scene(),site=createDispatchSite(THREE,scene,19);
  assert.ok(site.ground);assert.ok(site.obstacles.length>=28);assert.ok(site.obstacles.filter(o=>o.label==='crater rim').length>=20,'crater rims are collision hazards distinct from scattered rocks');
  assert.ok(scene.getObjectByName('Earth above the lunar horizon'));
- assert.ok(scene.getObjectByName('disabled lunar rover at pickup'));
+ assert.equal(scene.getObjectByName('disabled lunar rover at pickup'),undefined,'the pickup is one rover, not an old car with a shell under it');
  scene.traverse(o=>{if(o.geometry)assert.ok(o.geometry.attributes.position.array.every(Number.isFinite),o.name);});
  assert.ok(site.obstacles.every(o=>Math.hypot(o.x,o.z-23)>o.r+1.6),'rocks stay clear of the depot goal');
 });
@@ -98,6 +98,9 @@ test('lunar craters are deep holes with a rocky lip, not smooth rings',()=>{
  assert.equal(lunarCraterDrop(-11+5.2+3,-17),0,'the ground is flat outside the crater');
  assert.ok(siteHeight(19,-11,-17)<-2,'the truck drops into the crater floor');
  assert.ok(siteHeight(19,-11,-17)<siteHeight(19,-11,-17+5.3),'the crater floor sits below its rim');
+ assert.equal(lunarCraterDrop(0,-17),0,'no crater cuts the marked route');
+ assert.ok(lunarCraterDrop(-11.6,-17)>.95*3.4-1e-9,'the crater centre reaches its full depth');
+ assert.ok(siteHeight(19,-6.4,-17)-siteHeight(19,-11.6,-17)>2.6,'the wall is a real drop, not a shallow dish');
  const scene=new THREE.Scene();createDispatchSite(THREE,scene,19);
  assert.equal(scene.getObjectByName('low crater rim'),undefined,'the smooth torus ring around each crater is gone');
  let stones=0;scene.traverse(o=>{if(o.name==='crater rim stone')stones++;});

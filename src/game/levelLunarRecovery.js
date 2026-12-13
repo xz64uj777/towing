@@ -16,17 +16,19 @@ export function lunarWinchLoad(strain){
 }
 let stormIntensity=0;
 export function setLunarStormIntensity(value){stormIntensity=Math.max(0,Math.min(1,Number(value)||0));}
-// Deep craters with a steep wall, so the lip is a real drop and not a dish.
-const craters=[[-11,-17,5.2,3.1],[10,-28,6.4,3.6],[-13,-43,5.8,2.9],[11,-51,7.2,3.9],[1,-7,4.4,2.2]];
+// Deep craters with steep walls. Their rims sit clear of the marked route, so
+// the drive line stays open but each bowl is a real drop you can fall into.
+const craters=[[-11.6,-17,5.2,3.4],[10.8,-31,5.6,4.0],[-12.2,-43,5.6,3.1],[11.4,-52,5.8,4.4],[-10.6,-6,4.6,2.6]];
 // Metres the crater bowl lowers the ground at this point (0 outside every crater).
-export const lunarCraterDrop=(x,z)=>craters.reduce((sum,[cx,cz,r,d])=>{const q=Math.hypot(x-cx,z-cz)/r;return sum+d*(1-smooth(.58,1.0,q));},0);
+export const lunarCraterDrop=(x,z)=>craters.reduce((sum,[cx,cz,r,d])=>{const q=Math.hypot(x-cx,z-cz)/r;return sum+d*(1-smooth(.55,.92,q));},0);
 const height=(x,z)=>{
  // Keep the marked recovery corridor gently rolling; deep craters sit off-route.
  const route=1-smooth(3.5,7,Math.abs(x));
  const rough=.12*Math.sin(x*.57+z*.31)+.08*Math.cos(x*.34-z*.47);
  // A low raised rim reads as broken rock, not a circle, and marks the edge.
  const rim=craters.reduce((sum,[cx,cz,r])=>{const q=Math.hypot(x-cx,z-cz)/r,k=(q-1.02)/.15;return sum+.30*Math.exp(-k*k);},0);
- return .04+rough*(1-route)+(rim-lunarCraterDrop(x,z))*(1-route);
+ // Craters cut the ground everywhere; only the fine roughness fades on the route.
+ return .04+rough*(1-route)+rim-lunarCraterDrop(x,z);
 };
 const surface=(x,z)=>{
  const route=Math.abs(x)<4.7&&z<5&&z>-54;
@@ -88,17 +90,8 @@ function buildSite(T,scene){
   const h=height(x,z);const mesh=make('lunar surface rock',rockGeo,rock,x,h+r*.40,z);mesh.scale.set(r*1.25,r*.76,r);mesh.rotation.set(.12,x*.27,z*.19);
   obstacles.push({x,z,r:r*.82,hazard:true,label:'surface rock'});
  }
- // Visually distinct, stationary rover shell at the mission pickup; the live casualty is the standard tow vehicle.
- const roverX=job.x,roverZ=job.z,roverY=height(roverX,roverZ),rover=new T.Group();rover.name='disabled lunar rover at pickup';rover.position.set(roverX,roverY,roverZ);scene.add(rover);
- box('lunar rover chassis',[1.9,.48,2.7],[0,.85,0],gold,rover);
- box('lunar rover instrument deck',[1.5,.25,1.45],[0,1.22,-.12],white,rover);
- for(const x of [-1,1])for(const z of [-1,1]){
-  const wheel=make('lunar rover wheel',new T.CylinderGeometry(.40,.40,.22,12),dark,x,.43,z*.9,rover);wheel.rotation.z=Math.PI/2;
- }
- for(const x of [-.58,.58]){
-  const strut=box('lunar rover antenna mast',[.055,1.15,.055],[x,1.95,-.55],dark,rover);
-  const dish=make('lunar rover antenna dish',new T.SphereGeometry(.19,10,6),white,x,2.55,-.55,rover);dish.scale.set(1,.30,1);
- }
+ // The live casualty at the pickup is the rover: TowingGame paints the tow
+ // vehicle white and adds the lunar kit, so no second car sits in the same spot.
  // Depot apron and habitat silhouettes sit behind the start point, clear of the service bay.
  flat('habitat depot bay left line',[.13,.025,8],[-3,.07,23],white);flat('habitat depot bay right line',[.13,.025,8],[3,.07,23],white);
  for(const [x,z] of [[-13,27],[13,27]]){
