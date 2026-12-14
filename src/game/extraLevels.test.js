@@ -7,7 +7,7 @@ import {roofOverlap,isWedged,deflateStep,wedgeStep,BRIDGE_WEDGE_Z,BRIDGE_SLACK,B
 import {trenchDepth,uprightFraction,isUpright,TRENCH_DEPTH,TRENCH_START_ROLL} from './levelTrenchExcavator.js';
 import {registerExtraLevels,extraLevelAt,extraSiteConfig,prepareExtraSite,EXTRA_LEVELS} from './extraLevels.js';
 import {siteHeight,siteSurface,siteSlope,siteGravity,createDispatchSite} from './dispatchSites.js';
-import {lunarStormIntensityAt,lunarWinchLoad,setLunarStormIntensity,lunarCraterDrop,craterEscapePoint,CRATER_EXTRACT_FEE} from './levelLunarRecovery.js';
+import {lunarStormIntensityAt,lunarWinchLoad,setLunarStormIntensity,lunarCraterDrop,craterEscapePoint,CRATER_EXTRACT_FEE,lunarStormGust,SAMPLE,SAMPLE_BONUS,sampleReached} from './levelLunarRecovery.js';
 import {fallImpactDamage,FALL_DAMAGE_MIN_SPEED} from './siteHazards.js';
 
 test('night repo: quiet driving calms the owner, speeding near the house raises the alert',()=>{
@@ -120,6 +120,23 @@ test('a rig in a lunar crater can be winched back to firm ground, and hard landi
  assert.equal(fallImpactDamage(FALL_DAMAGE_MIN_SPEED),0);
  assert.ok(fallImpactDamage(3.8)>0&&fallImpactDamage(3.8)<=480,'a 4 m lunar fall costs damage');
  assert.ok(fallImpactDamage(3.8)<fallImpactDamage(6),'faster landings cost more');
+});
+
+test('the lunar storm shoves the rig and the crater sample pays a bonus',()=>{
+ assert.equal(lunarStormGust(8).strength,0,'the clear window has no gust');
+ const peak=lunarStormGust(25);
+ assert.ok(peak.strength>0,'the peak storm pushes the rig');
+ assert.ok(Math.abs(peak.x)<=peak.strength+1e-9&&Math.abs(peak.z)<=peak.strength*.5,'the gust stays inside its strength');
+ assert.ok(peak.strength<2,'the gust is a shove, not a launch');
+ assert.ok(lunarStormGust(43).strength===0,'the storm clears');
+ const lunar=extraLevelAt(19);
+ assert.equal(lunar.job.pay,4200,'the lunar dispatch pays more than the earlier jobs');
+ assert.ok(lunarCraterDrop(SAMPLE.x,SAMPLE.z)>3,'the sample sits on a crater floor');
+ assert.equal(sampleReached(SAMPLE.x,SAMPLE.z),true);
+ assert.equal(sampleReached(0,-17),false,'the marked route stays clear of the sample');
+ assert.ok(SAMPLE_BONUS>0);
+ const scene=new THREE.Scene();createDispatchSite(THREE,scene,19);
+ assert.ok(scene.getObjectByName('lunar survey sample'),'the sample beacon is in the scene');
 });
 
 test('Lunar Rover Recovery adds cable-strain feedback and timed dust that only affects lunar traction',()=>{

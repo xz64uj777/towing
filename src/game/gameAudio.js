@@ -23,6 +23,7 @@ export function soundState(s,previous,dt,surface){
  const active=s.recoveryLines.filter(l=>l.connected);
  const heavy=s.type.id==='rotator';
  const tracked=s.type.id==='hercules';
+ const airless=!!s.airless;
  const front=s.frontWinch;
  const frontRunning=Boolean(front&&front.anchor>=0&&(front.motor<0||front.motor>0&&!parked));
  const winchOn=frontRunning||(heavy?active.some(l=>l.motor!==0)&&s.boomDeployed&&parked&&speed<.25:
@@ -57,7 +58,7 @@ export function soundState(s,previous,dt,surface){
  }
  return {current,events:[...new Set(events)],rpm,cylinders:profile.cylinders,engineLoad:clamp(Math.max(throttle*.7,winchOn?load*.95:0,hydraulic*.6)),
   speed,rough,wet:surface?.name==='MUD'||surface?.name==='SUBMERGED',hydraulic,reelSpeed,winchOn,load,stalled,
-  reverse:!parked&&(current.reverse||s.throttle<-.15),wind:clamp(speed/20),strain:clamp((load-.6)/.4)};
+  reverse:!parked&&(current.reverse||s.throttle<-.15),wind:airless?0:clamp(speed/20),strain:clamp((load-.6)/.4),airless};
 }
 // Deterministic pseudo-random generator for reproducible original waveforms.
 function noiseGenerator(seed){let n=seed>>>0;return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/2147483648-1;};}
@@ -91,6 +92,8 @@ export function makeSoundWave(kind,rate,seconds=2){
   else if(kind==='heavy'){value=(.62*Math.sin(tau*73*t)+.20*Math.sin(tau*167*t))*Math.exp(-t*13)+.37*mid*Math.exp(-t*28);}
   else if(kind==='air'){value=(.65*white+.25*mid)*Math.min(1,t*35)*Math.exp(-t*7);}
   else if(kind==='strain'){value=(.4*Math.sin(tau*(180*t+70*t*t))+.18*Math.sin(tau*467*t)+.24*mid)*Math.exp(-t*6)*Math.min(1,t*25);}
+  // Suit-radio chirp. In vacuum this is the only sound that carries.
+  else if(kind==='beep'){value=(.5*Math.sin(tau*1180*t)+.26*Math.sin(tau*1770*t))*Math.min(1,t*90)*Math.exp(-t*5);}
   // Seamless enough for loops without the abrupt end transient of raw noise.
   const fade=Math.min(1,i/(rate*.008),(size-1-i)/(rate*.008));
   out[i]=clamp(value*fade,-1,1);
@@ -99,7 +102,7 @@ export function makeSoundWave(kind,rate,seconds=2){
 }
 export function createGameAudio(){
  let ctx=null,master=null,compressor=null,nodes=[],loops={},effects={},disposed=false,previous=null,elapsed=0;
- let lastReverse=0,nextReverse=0;
+ let lastReverse=0,nextReverse=0,lastStorm=0;
  let desertLoaded=false;
  const ambienceSources=new Set();
  function loadDesert(){
@@ -166,6 +169,7 @@ export function createGameAudio(){
   loops.creak=loop('gravel','bandpass',215,2);
   loops.reverse=tone('sine',790,1400);
   for(const kind of ['metal','heavy','air','strain'])effects[kind]=buffer(kind,kind==='air'?.75:.5);
+  effects.beep=buffer('beep',.4);
   return true;
  }
  function unlock(){
@@ -218,6 +222,7 @@ export function createGameAudio(){
   const volumeLevel=muted||hidden?0:clamp(Number.isFinite(volume)?volume:.7);
   set(master.gain,volumeLevel*.65,.045);
   const tracked=s.type.id==='hercules';
+  const airless=!!state.airless;
   if(tracked&&volumeLevel>0)loadDesert();
   if(!tracked||volumeLevel===0)stopAmbience();
   const gain=(name,v)=>set(loops[name].gain.gain,v,.065);
@@ -235,7 +240,9 @@ export function createGameAudio(){
    gain('track',trackRate*.19);
    set(loops.track.source.playbackRate,.62+trackRate*1.05,.09);
   }
-  gain('engine',tracked&&loops.armored?.043:.20+state.engineLoad*.11);filter('engine',520+rev*7+state.engineLoad*650);
+  // No air on the moon: the engine is muffled, tyres are quiet and wind is gone.
+  gain('engine',tracked&&loops.armored?.043:(airless?.11+state.engineLoad*.06:.20+state.engineLoad*.11));
+  filter('engine',airless?300+state.engineLoad*260:520+rev*7+state.engineLoad*650);
   gain('rattle',.038+state.engineLoad*.055);filter('rattle',280+rev*3);
   gain('turbo',state.engineLoad*.025);pitch('turbo',320+rev*8);
   const activeWinch=state.winchOn&&(state.reelSpeed>.04||state.stalled);
@@ -246,14 +253,18 @@ export function createGameAudio(){
   gain('pump',state.hydraulic*.075);pitch('pump',100+state.hydraulic*80);
   gain('hiss',state.hydraulic*.07);filter('hiss',1000+state.hydraulic*700);
   const rolling=clamp(state.speed/12);
-  gain('road',rolling*(.035+state.rough*.12));filter('road',state.wet?330:500+state.rough*1100);
+  gain('road',airless?0:rolling*(.035+state.rough*.12));filter('road',state.wet?330:500+state.rough*1100);
   gain('wind',state.wind*.045);filter('wind',280+state.wind*900);
-  gain('creak',state.strain*(state.winchOn?.05:.022));
+  gain('creak',state.strain*(state.winchOn?.05:airless?.012:.022));
   if(state.reverse&&!lastReverse)nextReverse=ctx.currentTime;
   lastReverse=state.reverse;
   if(state.reverse&&ctx.currentTime>=nextReverse)nextReverse=ctx.currentTime+.85;
   gain('reverse',state.reverse&&ctx.currentTime>=nextReverse-.85&&ctx.currentTime<nextReverse-.56?.065:0);
   if(volumeLevel>0)for(const event of state.events)effect(event,event==='heavy'?.27:event==='metal'?.19:.15);
+  // One radio chirp as each dust storm peaks, so the storm still reads without air.
+  const storm=Number.isFinite(s.lunarStorm)?s.lunarStorm:0;
+  if(airless&&storm>=.8&&lastStorm<.8)effect('beep',.11,{cutoff:2600});
+  lastStorm=storm;
  }
  function silence(){stopAmbience();if(ctx&&master)set(master.gain,0,.025);previous=null;lastReverse=0;nextReverse=0;}
  function close(){

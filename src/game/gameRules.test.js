@@ -386,6 +386,15 @@ const soundFixture=()=>({type:{id:'rotator'},tools:['winch','boom','riggers'],ve
  parkingBrake:false,riggersDeployed:false,boomDeployed:false,boomAngle:.36,boomExtension:0,boomSwing:0,liftHeight:0,liftExtension:0,
  secondary:{active:false,roll:0},pickRoll:1.5,recoveryLines:[{connected:false,motor:0,tension:0,spool:20},{connected:false,motor:0,tension:0,spool:20}],
  cableLength:14,tension:0});
+test('an airless lunar surface removes wind noise and marks the vacuum',()=>{
+ const s=soundFixture();s.vel.x=9;s.vel.z=-9;
+ const earth=soundState(s,null,.03,{drag:.36});
+ s.airless=true;const moon=soundState(s,null,.03,{drag:.36});
+ assert.ok(earth.wind>0&&earth.airless===false);
+ assert.equal(moon.wind,0,'no air carries wind noise on the moon');assert.equal(moon.airless,true);
+ assert.equal(moon.rpm,earth.rpm,'the engine note itself is unchanged');
+});
+
 test('diesel firing frequency follows engine rpm and cylinder count',()=>{
  assert.equal(firingFrequency(720,6),36);assert.equal(firingFrequency(1200,8),80);
  const s=soundFixture(),idle=soundState(s,null,.03,{drag:.36});
