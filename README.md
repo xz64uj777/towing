@@ -152,8 +152,10 @@ The two tracks use separate build pipelines; changes to the browser game do not 
 
 Requires Node.js 22.12+ (or a supported Node 20.19+ release).
 
+The committed `package-lock.json` pins dependencies for reproducible installs. CI uses `npm ci`; use `npm install` when intentionally updating dependencies and commit the resulting lockfile.
+
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
