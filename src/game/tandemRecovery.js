@@ -2,7 +2,19 @@
 export const TANDEM_SITE_INDEX=7;
 export const TANDEM_HELPER=Object.freeze({x:-12,z:-108,yaw:0,limit:32000});
 export const isSupportLine=(s,index)=>Boolean(s.tandemHelper&&index===1);
-export const lineLimit=(s,index)=>isSupportLine(s,index)?TANDEM_HELPER.limit:42000;
+
+// Asymmetric dual lines on the Heavy Rotator:
+// Line A (index 0) = faster / lower rating
+// Line B (index 1) = slower / higher rating
+export const lineLimit=(s,index)=>{
+  if (isSupportLine(s,index)) return TANDEM_HELPER.limit;
+  // Rotator dual recovery lines
+  if (s.type?.id === 'rotator') {
+    return index === 0 ? 36000 : 48000;  // A weaker, B stronger
+  }
+  return 42000;
+};
+
 export const tandemComplete=(used,ready)=>Boolean(ready&&used?.[0]&&used?.[1]);
 export function noteTandemUse(used,index,motor,tension){
  if(used&&motor>0&&tension>=1000)used[index]=true;
