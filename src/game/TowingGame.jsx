@@ -1839,7 +1839,17 @@ export default function TowingGame(){
   setNotice(mode===CAREER_MODE?'CAREER MODE: Dispatches unlock in order. Earn cash, buy the assigned truck, then accept the next contract.':'TEST MODE: All dispatches and trucks are available.');
  };
  const chooseTruck=id=>{const t=FLEET.find(x=>x.id===id);if(!t||careerRef.current.mode===CAREER_MODE)return;saveCareer(p=>({...p,selected:id,owned:FLEET.map(truck=>truck.id)}));setNotice('TEST MODE: '+t.name+' ready.');};
- const selectTestJob=index=>{const j=JOBS[index];if(!j||careerRef.current.mode===CAREER_MODE)return;saveCareer(p=>{prepareExtraSite(index,{...p,job:index});return {...p,job:index,selected:j.truck,owned:FLEET.map(truck=>truck.id)};});setGarage(false);setHelp(false);setNotice('TEST JOB: '+j.name+' — '+FLEET.find(t=>t.id===j.truck).name);};
+ const selectTestJob=index=>{
+  const j=JOBS[index];if(!j||careerRef.current.mode===CAREER_MODE)return;
+  // A dispatch selection is a fresh launch, not a modal preview or a resume.
+  // menu-active hides the driving controls; always release it on launch.
+  pendingRestore.current=null;
+  setMenuOpen(false);setCameraPanelOpen(false);setSettingsOpen(false);setGarage(false);setHelp(false);setMapOpen(false);
+  setPlacingAnchor(false);setRecoveryOpen(true);setSteerVisual(0);setHydraulic({x:0,y:0});setBoomStick({x:0,y:0});
+  saveCareer(p=>{prepareExtraSite(index,{...p,job:index});return {...p,job:index,selected:j.truck,owned:FLEET.map(truck=>truck.id)};});
+  setRestoreSequence(v=>v+1);
+  setNotice('TEST JOB: '+j.name+' — '+FLEET.find(t=>t.id===j.truck).name);
+ };
  const buyCareerVehicle=id=>{
   const truck=FLEET.find(t=>t.id===id);if(!truck)return;
   const result=buyCareerTruck(careerRef.current,id,truck.price);
