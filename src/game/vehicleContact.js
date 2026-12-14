@@ -68,3 +68,11 @@ export function softFirstContactScale(contactAge, softDuration = 0.25) {
   const t = contactAge / softDuration;
   return 0.35 + 0.65 * t * t * (3 - 2 * t); // smoothstep
 }
+
+// Age only while force is actually transmitted; a slack cable gets a fresh ramp.
+// Return the pre-step scale so the very first impulse starts at 35%.
+export function softContactStep(age,active,dt){
+ if(!active)return {age:0,scale:0};
+ const current=Number.isFinite(age)?Math.max(0,Math.min(.25,age)):0;
+ return {age:Math.min(.25,current+Math.max(0,Number.isFinite(dt)?dt:0)),scale:softFirstContactScale(current)};
+}
