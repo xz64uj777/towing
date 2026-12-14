@@ -6,7 +6,7 @@ Run your own towing and recovery operation in a mobile-first 3D simulator. Start
 
 Position your truck, operate the hydraulics, rig the recovery, watch cable tension and stability, and finish the dispatch to earn your payout. This is a hands-on equipment simulator: loading, securement, unloading and stowing matter as much as driving.
 
-**Current game: Build 1.12 — Lunar Rover Recovery.** The browser version includes twenty dispatches, seven playable trucks, separate career and test modes, touch and keyboard controls, and local progress saves. Development is ongoing, with gameplay feedback from the owner's hands-on testing.
+**Current game: Build 1.12 — Lunar Rover Recovery.** The browser version includes twenty dispatches, seven playable trucks, separate career and test modes, touch and keyboard controls, and local progress saves. Development is ongoing, with gameplay feedback from the owner's hands-on testing. The latest physics and mission-polish update has passed automated tests, production build and GitHub Pages deployment ([run #202](https://github.com/xz64uj777/towing/actions/runs/49211159127)).
 
 ## Career and dispatches
 
@@ -31,13 +31,13 @@ In career mode, the next contract appears after a successful dispatch. Buy its a
 | 11 | [Interstate Semi Jackknife](https://xz64uj777.github.io/towing/?level=11) | Heavy Rotator | $6,500 |
 | 12 | [Bus in a Snowbank](https://xz64uj777.github.io/towing/?level=12) | Heavy Rotator | $5,200 |
 | 13 | [Parking Garage Hang-Off](https://xz64uj777.github.io/towing/?level=13) | Heavy Rotator or Medium Wrecker | $4,600 |
-| 14 | Night Repo Grab | Light Wheel-Lift | $1,500 |
-| 15 | Flooded Underpass | Rollback Flatbed + Medium Wrecker | $1,200 per vehicle |
-| 16 | Low Bridge Box Truck | Heavy Rotator | $4,400 |
-| 17 | Trench Excavator | Heavy Rotator | $5,200 |
-| 18 | Back-Alley Shuttle | Urban Wrecker | $2,100 |
-| 19 | Parkade Pillar Run | Urban Wrecker | $2,600 |
-| 20 | Lunar Rover Recovery | Urban Wrecker | $3,200 |
+| 14 | [Night Repo Grab](https://xz64uj777.github.io/towing/?level=14) | Light Wheel-Lift | $1,500 |
+| 15 | [Flooded Underpass](https://xz64uj777.github.io/towing/?level=15) | Rollback Flatbed + Medium Wrecker | $1,200 per vehicle |
+| 16 | [Low Bridge Box Truck](https://xz64uj777.github.io/towing/?level=16) | Heavy Rotator | $4,400 |
+| 17 | [Trench Excavator](https://xz64uj777.github.io/towing/?level=17) | Heavy Rotator | $5,200 |
+| 18 | [Back-Alley Shuttle](https://xz64uj777.github.io/towing/?level=18) | Urban Wrecker | $2,100 |
+| 19 | [Parkade Pillar Run](https://xz64uj777.github.io/towing/?level=19) | Urban Wrecker | $2,600 |
+| 20 | [Lunar Rover Recovery](https://xz64uj777.github.io/towing/?level=20) | Urban Wrecker | $3,200 |
 
 Interstate Semi Jackknife leaves a folded tractor-trailer across a closed highway. The fifth wheel holds under a light pull and releases once the units are winched apart. Upright both and park each one on a shoulder so the travel lanes are clear. Crossing the guardrail fails the call.
 
@@ -55,7 +55,7 @@ The quarry introduces tandem control: one winch per truck, switching operator ta
 
 Woodland Recovery starts at a trailhead. Drive the 8×8 into the woods, winch the work truck onto the gravel, then use the wheel lift and straps to tow it back to the marked bay. The higher gravel line avoids the deepest ruts. If the 8×8 bogs down, select FRONT WINCH, place a temporary anchor ahead, connect, release the parking brake, and hold PULL SELF. Use the rear winch for the casualty and the lift controls at the top of the equipment panel to raise and strap it.
 
-Recovery winches can route through player-placed anchors. Tap a tree trunk for a sling or choose a clear spot for a portable anchor. Mud, ice, and steep terrain can reduce the simulated holding load. The rollback loads directly onto its ramp.
+Recovery winches can route through player-placed anchors. Tap a tree trunk for a sling or choose a clear spot for a portable anchor. Mud, ice, and steep terrain can reduce the simulated holding load. Newly placed anchors start at 35% of their simulated holding capacity and gradually set over about 0.4–0.6 seconds, faster under load. Anchor setting and accumulated pullout travel are retained in in-progress saves. The rollback loads directly onto its ramp.
 
 Direct dispatch links select that job in your local career. Use the main play link to continue normally. Progress and control settings are stored in your browser on the current device. MENU also offers **SAVE IN-PROGRESS** and **RESUME SAVED JOB** for interrupted recoveries.
 
@@ -89,7 +89,7 @@ A compact, wheel-lift-only truck with a shorter wheelbase and more steering lock
 
 ### Rollback Flatbed
 
-Independent **SLIDE OUT / IN** and **TILT DOWN / UP** hydraulics, a loading winch and four visible tire tie-downs. Align the car before loading; the ramp will not automatically center a misaligned vehicle. Fit the straps, level the deck and retract it before driving.
+Independent **SLIDE OUT / IN** and **TILT DOWN / UP** hydraulics, a loading winch and four visible tire tie-downs. Align the car before loading; misaligned approaches still stop at the ramp. Once both leading tires are supported and the winch is actively pulling, gentle self-centering helps reduce a small lateral offset (capped at 0.10 m/s). It does not steer the vehicle, bypass the alignment gate or assist unloading. Fit the straps, level the deck and retract it before driving.
 
 At the depot, deploy the bed manually, remove the straps, pay out the winch, and disconnect once the tires are on the ground. The empty, disconnected truck can creep straight forward at up to 4 km/h with the ramp deployed to clear the car before stowing. Ramp contact deducts $75 per incident, capped at the job payout.
 
@@ -101,7 +101,7 @@ A fixed rear boom with raise/lower and telescope controls, winch and separate wh
 
 A dedicated heavy-duty body with dual rear tires, a rotating telescoping boom and four terrain-contact outrigger pads. Two independent recovery lines support:
 
-- Separate A/B winch and payout controls, or WINCH BOTH / PAY BOTH.
+- Separate A/B winch and payout controls, or WINCH BOTH / PAY BOTH. On the standalone rotator, Line A is rated at 36 kN with a 25% faster base reel speed; Line B is rated at 48 kN with a 20% slower base speed. The tandem helper retains its own rating and the tandem reel-speed balance is unchanged.
 - Preset and custom attachment points, redirect anchors and an optional second redirect.
 - 1:1 lines or a simulated 2:1 moving block.
 - Independent vehicle targeting in the two-vehicle rescue.
@@ -109,6 +109,25 @@ A dedicated heavy-duty body with dual rear tires, a rotating telescoping boom an
 - A line held above 95% of its rating wears in the meter, parts, and adds repair damage. A rig held past its support limit tips over, fails the dispatch and must be restarted.
 
 Deploy riggers and engage the parking brake before powering the heavy winches. Watch the load indicators and vehicle roll angle while bringing the wrecks upright into the recovery zone.
+
+## Recent physics improvements
+
+| Feature | Gameplay effect |
+| --- | --- |
+| Cable load snap | A short tension kick and impact sound when a slack rotator line takes load. |
+| Soft first contact | Applied cable force eases from 35% to 100% over 0.25 seconds. Each heavy line tracks its own contact age; renewed contact after slack starts a fresh ramp. Full tension remains available to overload and stability checks. |
+| Outrigger feedback | Contacting pads change from green to amber or red as relative load rises; non-contacting pads are red. Small visual compression indicates load. |
+| Anchor dig-in | Portable anchors and slings gradually develop their full holding capacity; overload can still cause pullout or failure. |
+| Asymmetric dual winches | The standalone rotator offers a faster, lower-rated A line and slower, higher-rated B line, while tandem recovery retains its original reel balance. |
+| Rollback centering | Weak sideways assistance after both leading tires reach the ramp, only under powered winching and within the existing alignment limits. |
+| Side-slip yaw | A sliding casualty can gently twist the parked, rigged rotator through a direct cable. Ground grip and support limit the response; redirected lines and the separate tandem helper do not receive this extra yaw. |
+
+### Recent dispatch polish
+
+- Missions 12–13: bus and snow details, clearer recovery-area and garage-edge cues.
+- Missions 14–17: improved night visibility, flooded-road and deeper-water traction, low-bridge clearance cues, and trench detailing. Night-repo, bridge and urban clearance state can be restored from compatible in-progress saves.
+- Missions 18–19: usable Urban Wrecker wheel-lift controls, tighter clearance checks, improved alley navigation and marked parkade routing.
+- Mission 20: lunar gravity, physical crater depressions, rover-style visuals and intermittent dust storms. Stay on the compacted route to avoid getting stuck in a crater.
 
 ## Simulation features
 
@@ -141,6 +160,8 @@ npm run build
 npm run preview
 ```
 
-The automated suite covers recovery rules, saves, cable forces, rollback hydraulics and clearance, steering profiles, stability, model geometry, and specialist dispatches. The automated test suite passes, and the production build completes successfully.
+The automated suite covers recovery rules, saves, cable forces, rollback hydraulics and clearance, steering profiles, stability, model geometry, and specialist dispatches. Recent regression tests also cover anchor setting and checkpoint compatibility, dual-line ratings, side-slip yaw bounds, two-tire ramp contact and the 250 ms cable-force ramp.
+
+**Latest verified gameplay release:** [GitHub Actions run #202](https://github.com/xz64uj777/towing/actions/runs/49211159127) — tests, production build and deployment passed. Automated validation does not replace hands-on gameplay testing; the new physics remain subject to player feedback and tuning.
 
 See [engine and physics notes](Docs/ENGINE_AND_PHYSICS.md) for additional development context.
