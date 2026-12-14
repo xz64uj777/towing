@@ -19,7 +19,7 @@ import {FRONT_WINCH_CRAWL,makeFrontWinch,frontWinchReach,woodlandBogged,frontWin
 import {sampleSurface,recoverySurfaceVelocity} from './terrainPhysics.js';
 import {createDesertAmbience} from './desertAmbience.js';
 import {createGameAudio} from './gameAudio.js';
-import {ROLLBACK_LENGTH,rollbackDeck,rollbackPose,rollbackStop,rollbackTravel,rollbackReady,rollbackCanConnect,rollbackAligned,rollbackGroundLimit,rollbackApproachStep,rollbackCanUnhook,rollbackRampReady,rollbackStowed,rollbackHydraulicStep,rollbackTransportReady,rollbackContactHeight,rollbackTieDownPath,ROLLBACK_CREEP_SPEED,rollbackCreepReady,rollbackBedContact,rollbackBedMotionBlocked,rollbackDamage,rollbackNetPay} from './rollbackPhysics.js';
+import {ROLLBACK_LENGTH,rollbackDeck,rollbackPose,rollbackStop,rollbackTravel,rollbackReady,rollbackCanConnect,rollbackAligned,rollbackGroundLimit,rollbackApproachStep,rollbackCanUnhook,rollbackRampReady,rollbackStowed,rollbackHydraulicStep,rollbackTransportReady,rollbackContactHeight,rollbackTieDownPath,ROLLBACK_CREEP_SPEED,rollbackCreepReady,rollbackBedContact,rollbackBedMotionBlocked,rollbackDamage,rollbackNetPay,rollbackCenteringForce,rollbackLeadingTiresOnRamp} from './rollbackPhysics.js';
 import {cableGeometry,cablePathSpeed,cableLoad,cableLoadWithSnap,cableReelStep,standardWinchStep,cableRenderPoints} from './cablePhysics.js';
 import {supportReaction,supportState,SUPPORT_PADS,supportWrench,outriggerLoads,padContact,suspensionStep,padLoadColor,padCompression} from './supportPhysics.js';
 import {ditchContactPose,ditchGroundStep,groundCableDelta} from './ditchPhysics.js';
@@ -1046,7 +1046,7 @@ export default function TowingGame(){
          const maxSpeed=1.8*winchSpeedFactor(s.winchSpeed);
          if(local.z>edge+1e-7){
            // Pull on the selected eye; the tires resist lateral scrub and the
-           // cable moment turns the car. No scripted centering or yaw lerp.
+           // cable moment turns the car. No assisted centering before ramp contact.
            const ground=recoverySurfaceVelocity(s.pickVel.x,s.pickVel.z,s.pickYaw,0,h,surfaceAt(s.pickPos));
            s.pickVel.set(ground.x,0,ground.z);if(s.pickVel.length()>maxSpeed)s.pickVel.setLength(maxSpeed);
            s.pickYawVel=recoveryYawStep(s.pickYawVel,recoveryYawMoment(pb.clone().sub(s.pickPos),dir.clone().negate(),s.tension),JOBS[s.jobIndex%JOBS.length].weight,h,true);
@@ -1056,8 +1056,15 @@ export default function TowingGame(){
            if(step.blocked)s.pickVel.set(0,0,0);
          }else if(rollbackAligned(local.x,rollbackYawError(s),scale)){
            const speed=clamp(s.pickVel.dot(forward),0,maxSpeed);
+           const onRamp=rollbackLeadingTiresOnRamp(deck,local.x,local.z,rollbackYawError(s),scale);
+           const winching=reeling&&!s.cableStalled&&local.z>rollbackStop(deck)+.015&&!s.siteFailed&&!s.jobDone;
+           // Small truck-local lateral correction only after both leading tires are supported.
+           // Use a bounded velocity rather than accumulating force against the deck constraint.
+           const centerSpeed=clamp(rollbackCenteringForce(local.x,onRamp,winching),-.10,.10);
+           const correction=Math.sign(centerSpeed)*Math.min(Math.abs(local.x),Math.abs(centerSpeed)*h);
+           local.x+=correction;
            local.z=rollbackTravel(deck,local.z,speed*h);
-           s.pickVel.copy(forward).multiplyScalar(speed);s.pickYawVel=0;
+           s.pickVel.copy(forward).multiplyScalar(speed).addScaledVector(right,h>0?correction/h:0);s.pickYawVel=0;
          }else{
            s.pickVel.set(0,0,0);s.pickYawVel=0;
            if(!s.rollbackBlocked)setNotice('RAMP MISALIGNED: unhook on the ground, level bed and reposition the truck. Both axles must line up.');
