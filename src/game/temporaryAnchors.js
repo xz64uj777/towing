@@ -25,3 +25,20 @@ export function anchorSlip(load,capacity,travel,dt){
  const distance=ratio>1?Math.min(2.5,.45*(ratio-1))*Math.max(0,dt):0;
  return {distance,travel:travel+distance,failed:travel+distance>=.65};
 }
+
+// Dig-in / set progress (0 → 1).
+// Anchors start at partial capacity and reach full strength after ~0.55 s under load or just sitting.
+// Call this every frame while the anchor exists. Returns the effective capacity multiplier.
+export function anchorSetProgress(currentProgress, dt, underLoad = false) {
+  if (!Number.isFinite(currentProgress)) currentProgress = 0;
+  const rate = underLoad ? 2.4 : 1.6;           // reaches 1.0 in ~0.4–0.6 s
+  const next = Math.min(1, currentProgress + Math.max(0, dt) * rate);
+  return next;
+}
+
+// Convenience: returns the capacity the anchor can currently hold.
+export function effectiveAnchorCapacity(baseCapacity, setProgress) {
+  const p = Number.isFinite(setProgress) ? Math.max(0, Math.min(1, setProgress)) : 0;
+  // Starts at 35 % and ramps to 100 %
+  return baseCapacity * (0.35 + 0.65 * p);
+}
