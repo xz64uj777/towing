@@ -4,6 +4,8 @@
 
 Run your own towing and recovery operation in a mobile-first 3D simulator. Start with everyday wheel-lift tows, move on to rollback transports and ditch extractions, then take on heavy rollovers, submerged vehicles and multi-vehicle rescues with a dual-winch rotator.
 
+![Gameplay screenshot showing a wheel-lift tow truck approaching a disabled vehicle on a rural road](docs/images/gameplay.webp)
+
 Position your truck, operate the hydraulics, rig the recovery, watch cable tension and stability, and finish the dispatch to earn your payout. This is a hands-on equipment simulator: loading, securement, unloading and stowing matter as much as driving.
 
 **Current game: Build 1.12 — Lunar Rover Recovery.** The browser version includes twenty dispatches, seven playable trucks, separate career and test modes, touch and keyboard controls, and local progress saves. Development is ongoing, with gameplay feedback from the owner's hands-on testing. The latest physics and mission-polish update has passed automated tests, production build and GitHub Pages deployment ([run #202](https://github.com/xz64uj777/towing/actions/runs/49211159127)).
