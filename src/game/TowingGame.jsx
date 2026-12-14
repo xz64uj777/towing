@@ -28,7 +28,7 @@ import {addRotatorBody,detailRotatorRig} from './heavyRotatorModel.js';
 import {addFleetBody,addOffroadBody,detailMediumRig,detailCarrierDeck,addLunarRoverKit} from './fleetModels.js';
 import {steeringStep,brakeStep,chassisGrade,cameraGroundClearance} from './drivingPhysics.js';
 import { canCompleteJob, minimapX, minimapY, wheelLiftCaptureReady, wheelLiftMotionReady, wheelLiftLockReady, wheelLiftStrapReady, wheelLiftTransportReady, winchLoadBand, stopWinchCoast, canPowerBothRecoveryLines, parkingBrakeForRiggers, cameraPresetPose, recoveryYawMoment, sideSlipYawMoment, recoveryTruckSlipYawRate, recoveryYawStep, cableOverloadStep, cableParted, tipOverStep, truckTipped, TIP_WARNING, addDispatchDamage } from './gameRules.js';
-import {rockImpactDamage,pitGrip,sunkInPit} from './siteHazards.js';
+import {rockImpactDamage,pitGrip,sunkInPit,fallImpactDamage} from './siteHazards.js';
 import { dispatchObjectives, objectiveProgress } from './dispatchObjectives.js';
 import {CAREER_MODE,TEST_MODE,createCareerProfile,normalizeCareerProfile,canLaunchCareerJob,buyCareerTruck,completeCareerJob,acceptCareerJob} from './careerProgress.js';
 import {registerExtraLevels,extraRuntime,prepareExtraSite} from './extraLevels.js';
@@ -544,7 +544,7 @@ export default function TowingGame(){
   pickup.rotation.y=-(firstJob.yaw??-.18);
   // Pickup starts low in the soft ditch with a little yaw.
   const cableMat=new THREE.LineBasicMaterial({color:0xf3bd43});const cableGeo=cableBuffer();const cable=new THREE.Line(cableGeo,cableMat);cable.frustumCulled=false;scene.add(cable);cable.visible=false;
-  const s={truck,pickup,zone,bladeDepth:0,bladeInput:0,auxDeployed:false,herculesBoomOpen:false,herculesBoomTravel:0,hoistLength:.55,hoistMotor:0,tankTrackReady:false,tankWinchEnd:1,tankTowReverse:false,sandSink:0,rearOverload:0,woodlandExtracted:false,woodlandBogged:false,frontAnchors,frontWinch:frontAnchors?makeFrontWinch():null,tandemHelper,helperState:tandemHelper?makeHelperState(V):null,tandemUsed:[false,false],tandemSelected:0,siteFailed:false,rockCool:0,pitNotice:false,tipRisk:0,tipWarned:false,tipRoll:0,reached:false,upright:false,anchorPlacement:null,customHookPlacement:null,doubleAnchorSetup:false,levelFour,pos:V(site?.start.x??0,levelFour?terrainHeight(site?.start.x??0,ravineStartZ):0,ravineStartZ),vel:V(),yaw:0,steer:0,steerAngle:0,throttle:0,brake:0,hook:false,contactAge:0,winch:false,winchOut:false,parkingBrake:false,boomDeployed:false,boomAngle:.36,boomSwing:0,boomExtension:0,boomControl:0,boomExtendControl:0,boomSwingControl:0,liftDeployed:false,liftHeight:0,liftExtension:0,liftControl:0,liftExtendControl:0,liftHydraulicX:0,liftHydraulicY:0,gridWidth:0,armsClosed:false,riggersDeployed:false,suspension:{pitch:0,roll:0,heave:0},support:null,padContacts:[],supportRatio:0,cableLength:14,tension:0,pickPos:V(firstJob.x,levelFour?terrainHeight(firstJob.x,firstJob.z):0,firstJob.z),pickVel:V(),pickYaw:firstJob.yaw??-.18,pickYawVel:0,cameraYaw:0,cameraPitch:.24,presetYaw:0,presetPitch:0,zoom:truckCameraZoom(type),cameraMode:'orbit',orbitFocus:'truck',drag:null,pointers:new Map(),lastHud:0,jobIndex:careerRef.current.job,jobDone:false,dropoffArrived:false,dropoffComplete:false,autoUnload:false,autoLoad:false,heavyRecovery:firstJob.kind==='heavy',loaded:false,strapsOn:false,bedTilt:false,bedSlide:0,bedProgress:0,bedSlideControl:0,bedTiltControl:0,recoveryDamage:0,bedContactLatch:false,rollbackLoadX:0,rollbackLoadYaw:0,rollbackLoadZ:0,rollbackBlocked:false,pickRoll:firstJob.roll??0,pickRollVel:0,secondary:{mesh:secondaryPickup,contactHull:secondaryPickup.userData.rollHull,active:!!firstJob.second,pos:V(firstJob.second?.x??-22,levelFour?terrainHeight(firstJob.second?.x??-22,firstJob.second?.z??-106):0,firstJob.second?.z??-106),vel:V(),yaw:firstJob.second?.yaw??-.1,yawVel:0,roll:firstJob.second?.roll??0,rollVel:0},recoveryCables,riggingAnchors,hookPoint:0,hookRedirect:0,winchSpeed,recoveryLines:[{connected:false,point:0,redirect:0,target:0,spool:20,motor:0,tension:0,doubled:false,strain:0,stalled:false,wear:0,previousDistance:null,contactAge:0,appliedPull:0},{connected:false,point:1,redirect:0,target:0,spool:20,motor:0,tension:0,doubled:false,strain:0,stalled:false,wear:0,previousDistance:null,contactAge:0,appliedPull:0}],type,tools};
+  const s={truck,pickup,zone,bladeDepth:0,bladeInput:0,auxDeployed:false,herculesBoomOpen:false,herculesBoomTravel:0,hoistLength:.55,hoistMotor:0,tankTrackReady:false,tankWinchEnd:1,tankTowReverse:false,sandSink:0,rearOverload:0,woodlandExtracted:false,woodlandBogged:false,frontAnchors,frontWinch:frontAnchors?makeFrontWinch():null,tandemHelper,helperState:tandemHelper?makeHelperState(V):null,tandemUsed:[false,false],tandemSelected:0,siteFailed:false,rockCool:0,pitNotice:false,grounded:true,fallVel:0,fallStart:0,tipRisk:0,tipWarned:false,tipRoll:0,reached:false,upright:false,anchorPlacement:null,customHookPlacement:null,doubleAnchorSetup:false,levelFour,pos:V(site?.start.x??0,levelFour?terrainHeight(site?.start.x??0,ravineStartZ):0,ravineStartZ),vel:V(),yaw:0,steer:0,steerAngle:0,throttle:0,brake:0,hook:false,contactAge:0,winch:false,winchOut:false,parkingBrake:false,boomDeployed:false,boomAngle:.36,boomSwing:0,boomExtension:0,boomControl:0,boomExtendControl:0,boomSwingControl:0,liftDeployed:false,liftHeight:0,liftExtension:0,liftControl:0,liftExtendControl:0,liftHydraulicX:0,liftHydraulicY:0,gridWidth:0,armsClosed:false,riggersDeployed:false,suspension:{pitch:0,roll:0,heave:0},support:null,padContacts:[],supportRatio:0,cableLength:14,tension:0,pickPos:V(firstJob.x,levelFour?terrainHeight(firstJob.x,firstJob.z):0,firstJob.z),pickVel:V(),pickYaw:firstJob.yaw??-.18,pickYawVel:0,cameraYaw:0,cameraPitch:.24,presetYaw:0,presetPitch:0,zoom:truckCameraZoom(type),cameraMode:'orbit',orbitFocus:'truck',drag:null,pointers:new Map(),lastHud:0,jobIndex:careerRef.current.job,jobDone:false,dropoffArrived:false,dropoffComplete:false,autoUnload:false,autoLoad:false,heavyRecovery:firstJob.kind==='heavy',loaded:false,strapsOn:false,bedTilt:false,bedSlide:0,bedProgress:0,bedSlideControl:0,bedTiltControl:0,recoveryDamage:0,bedContactLatch:false,rollbackLoadX:0,rollbackLoadYaw:0,rollbackLoadZ:0,rollbackBlocked:false,pickRoll:firstJob.roll??0,pickRollVel:0,secondary:{mesh:secondaryPickup,contactHull:secondaryPickup.userData.rollHull,active:!!firstJob.second,pos:V(firstJob.second?.x??-22,levelFour?terrainHeight(firstJob.second?.x??-22,firstJob.second?.z??-106):0,firstJob.second?.z??-106),vel:V(),yaw:firstJob.second?.yaw??-.1,yawVel:0,roll:firstJob.second?.roll??0,rollVel:0},recoveryCables,riggingAnchors,hookPoint:0,hookRedirect:0,winchSpeed,recoveryLines:[{connected:false,point:0,redirect:0,target:0,spool:20,motor:0,tension:0,doubled:false,strain:0,stalled:false,wear:0,previousDistance:null,contactAge:0,appliedPull:0},{connected:false,point:1,redirect:0,target:0,spool:20,motor:0,tension:0,doubled:false,strain:0,stalled:false,wear:0,previousDistance:null,contactAge:0,appliedPull:0}],type,tools};
   const updateTowBar=type.id==='hercules'&&pickup.userData.towMounts?
    trackedTowBar(THREE,scene,truck.userData.towMounts,pickup.userData.towMounts):null;
   const updateDust=type.id==='hercules'?trackedDust(THREE,scene):null;
@@ -603,8 +603,8 @@ export default function TowingGame(){
     const truckSurface=surfaceAt(s.pos);
     const lunarCrater=site?.kind==='lunar_recovery';
     const sinkDepth=levelFour?(lunarCrater?lunarCraterDrop(s.pos.x,s.pos.z):ravineSinkholeDepth(s.pos.x,s.pos.z)):0;
-    if(levelFour&&sunkInPit(sinkDepth,s.vel.length())){
-      if(!s.pitNotice){s.pitNotice=true;setNotice(lunarCrater?'CRATER: the rig has dropped to the crater floor. Anchor a winch line on firm ground and pull it out.':'SINKHOLE: the rig is in the pit. Anchor a winch line on firm ground and pull it out.');}
+    if(levelFour&&s.grounded!==false&&sunkInPit(sinkDepth,s.vel.length())){
+      if(!s.pitNotice){s.pitNotice=true;setNotice(lunarCrater?'CRATER: the rig is on the crater floor. Press RECOVER RIG to winch it out.':'SINKHOLE: the rig is in the pit. Anchor a winch line on firm ground and pull it out.');}
     }else if(s.pitNotice&&sinkDepth<=.05)s.pitNotice=false;
     // Ordinary driving and grounded winching have no unconstrained vertical velocity.
     s.vel.y=0;
@@ -708,11 +708,32 @@ export default function TowingGame(){
       if(a.parkingBrake&&a.vel.length()<.25){a.boomAngle=clamp(a.boomAngle+a.boomControl*h*.80*settingsRef.current.boom,0,1.08);a.boomExtension=clamp(a.boomExtension+a.boomExtendControl*h*1.15*settingsRef.current.boom,0,2.2);}
       e.boomTilt.rotation.x=a.boomDeployed?-(.12+a.boomAngle):-.10;e.boomSleeve.position.z=2.49+a.boomExtension*.5;e.boomTip.position.z=3.25+a.boomExtension;s.tandemHelper.updateWorldMatrix(true,true);
     }
-    s.pos.y=levelFour?terrainHeight(s.pos.x,s.pos.z):0;
+    const groundY=levelFour?terrainHeight(s.pos.x,s.pos.z):0;
+    if(lunarCrater){
+      // Real falls at lunar gravity. When the rim drops away the rig keeps its height
+      // and accelerates at 0.17 g, so fast crests give long, floaty airtime.
+      const gravity=9.81*(site?.gravityScale??1);
+      if(s.grounded){
+        if(s.pos.y>groundY+.05){s.grounded=false;s.fallStart=s.pos.y;}
+        else s.pos.y=groundY;
+      }
+      if(!s.grounded){
+        s.fallVel=(s.fallVel??0)-gravity*h;s.pos.y+=s.fallVel*h;
+        if(s.pos.y<=groundY){
+          const impact=-s.fallVel,drop=Math.max(0,(s.fallStart??groundY)-groundY),cost=fallImpactDamage(impact);
+          s.pos.y=groundY;s.grounded=true;s.fallVel=0;
+          if(cost>0){
+            s.recoveryDamage=addDispatchDamage(s.recoveryDamage,cost,JOBS[s.jobIndex%JOBS.length].pay);
+            setNotice('HARD LANDING '+drop.toFixed(1)+' m • −$'+cost+' damage. Press RECOVER RIG if the rig is stuck.');
+          }
+        }
+      }
+    }else s.pos.y=groundY;
     // Truck wheel spin and steering articulation.
     for(let i=0;i<s.truck.userData.wheels.length;i++){const w=s.truck.userData.wheels[i];w.rotation.y=0;w.rotation.order='YXZ';w.rotation.y=i<(offroad?4:2)?-steerAngle:0;w.rotation.x-=s.vel.dot(forward)*h/(.48*s.truck.userData.scale);}
     s.truck.position.copy(s.pos);s.truck.rotation.order='YXZ';s.truck.rotation.y=-s.yaw;
-    if(levelFour){const grade=chassisGrade(terrainSlope(s.pos.x,s.pos.z),s.yaw);
+    // Keep the attitude held in the air so a low-gravity hop looks like a jump.
+    if(levelFour&&s.grounded!==false){const grade=chassisGrade(terrainSlope(s.pos.x,s.pos.z),s.yaw);
       s.truck.rotation.x=grade.pitch;s.truck.rotation.z=grade.roll;
     }
     // A tipped rig rolls onto its side and stays there until the dispatch restarts.
@@ -1150,7 +1171,8 @@ export default function TowingGame(){
       }
       if(site)constrainSiteTruck(levelIndex,s.pos,s.vel);
       if(levelFour){
-        s.pos.y=terrainHeight(s.pos.x,s.pos.z);
+        // The lunar rig keeps its fall height until it lands (see the fall step above).
+        if(!(site?.kind==='lunar_recovery'&&!s.grounded))s.pos.y=terrainHeight(s.pos.x,s.pos.z);
         s.pickPos.y=terrainHeight(s.pickPos.x,s.pickPos.z);
         const late=lateByIndex(levelIndex);
         bindLate(s.late);

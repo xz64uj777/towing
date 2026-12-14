@@ -1,5 +1,6 @@
 import {kit,createLevelHud} from './levelKit.js';
 import {createUrbanClearanceRuntime} from './urbanClearanceRuntime.js';
+import {addDispatchDamage} from './gameRules.js';
 
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 const STORM_CYCLE=48;
@@ -21,6 +22,21 @@ export function setLunarStormIntensity(value){stormIntensity=Math.max(0,Math.min
 const craters=[[-11.6,-17,5.2,3.4],[10.8,-31,5.6,4.0],[-12.2,-43,5.6,3.1],[11.4,-52,5.8,4.4],[-10.6,-6,4.6,2.6]];
 // Metres the crater bowl lowers the ground at this point (0 outside every crater).
 export const lunarCraterDrop=(x,z)=>craters.reduce((sum,[cx,cz,r,d])=>{const q=Math.hypot(x-cx,z-cz)/r;return sum+d*(1-smooth(.55,.92,q));},0);
+// The lunar wrecker has no winch, so a rig in a crater needs a way out.
+// This finds firm, clear ground for the recovery drone: the marked route first,
+// then the nearest level spot beside the bowl. null means no escape is possible.
+export function craterEscapePoint(x,z,obstacles=[]){
+ if(lunarCraterDrop(x,z)<=.05)return null;
+ const clear=(px,pz)=>px>-22&&px<22&&pz>-56&&pz<30&&lunarCraterDrop(px,pz)<=.02&&
+  !obstacles.some(o=>Math.hypot(px-o.x,pz-o.z)<2.6);
+ for(let dz=0;dz<=40;dz+=1)for(const pz of [z-dz,z+dz])for(const px of [-2.6,2.6])if(clear(px,pz))return {x:px,z:pz};
+ for(let radius=4;radius<=22;radius+=1.5)for(let i=0;i<24;i++){
+  const a=i/24*Math.PI*2,px=x+Math.cos(a)*radius,pz=z+Math.sin(a)*radius;
+  if(clear(px,pz))return {x:px,z:pz};
+ }
+ return null;
+}
+export const CRATER_EXTRACT_FEE=250;
 const height=(x,z)=>{
  // Keep the marked recovery corridor gently rolling; deep craters sit off-route.
  const route=1-smooth(3.5,7,Math.abs(x));
@@ -107,6 +123,20 @@ function createRuntime(T,scene,host,s,ctx){
  const clearance=createUrbanClearanceRuntime(host,ctx,{heading:'LUNAR ROVER RECOVERY',limit:3,objective:'Low gravity reduces slope pull; avoid rocks and crater rims, recover the rover, return to habitat.'});
  const hud=createLevelHud(host);hud.el.style.top='calc(164px + env(safe-area-inset-top))';
  const tensionBar=hud.bar('REINFORCED LINE','#65d8bd'),stormBar=hud.bar('DUST STORM','#d7a84b');
+ let stuck=false,lastObstacles=[];
+ // Emergency way out of a crater: the drone winches the rig back to firm ground.
+ // The fee is a repair cost, so it never exceeds the dispatch pay.
+ const recoverButton=hud.button('RECOVER RIG',()=>{
+  if(!stuck)return;
+  const spot=craterEscapePoint(s.pos.x,s.pos.z,lastObstacles);
+  if(!spot){ctx.notify('NO FIRM GROUND WITHIN REACH. MENU → RESTART JOB.');return;}
+  s.pos.set(spot.x,site.height(spot.x,spot.z),spot.z);
+  s.vel.set(0,0,0);s.pickVel?.set(0,0,0);
+  s.fallVel=0;s.grounded=true;s.fallStart=s.pos.y;s.pitNotice=false;
+  s.recoveryDamage=addDispatchDamage(s.recoveryDamage,CRATER_EXTRACT_FEE,job.pay);
+  ctx.notify('RECOVERY DRONE: rig winched out of the crater. −$'+CRATER_EXTRACT_FEE+' damage.');
+ });
+ recoverButton.style.display='none';
  // One batched particle draw keeps the blowing regolith inexpensive on mobile GPUs.
  const count=320,positions=new Float32Array(count*3),speeds=new Float32Array(count);
  for(let i=0;i<count;i++){
@@ -119,7 +149,7 @@ function createRuntime(T,scene,host,s,ctx){
  return {
   ...clearance,
   update(state,dt,obstacles=[]){
-   clearance.update(state,dt,obstacles);elapsed+=Math.max(0,dt||0);
+   clearance.update(state,dt,obstacles);lastObstacles=obstacles;elapsed+=Math.max(0,dt||0);
    const intensity=lunarStormIntensityAt(elapsed);setLunarStormIntensity(intensity);
    const attr=geometry.attributes.position,array=attr.array;
    const step=Math.max(0,dt||0);
@@ -130,9 +160,16 @@ function createRuntime(T,scene,host,s,ctx){
    attr.needsUpdate=true;material.opacity=.025+.43*intensity;material.size=.24+.16*intensity;
    const line=lunarWinchLoad(state.cableStrain),lineColor=line.level==='OVERLOAD'?'#f06352':line.level==='CAUTION'?'#e9bb53':'#65d8bd';
    tensionBar.set(line.percent/100,`${line.percent.toFixed(0)}% · ${line.level}`,lineColor);
-   stormBar.set(intensity,intensity>=.8?'PEAK · LOW GRIP':intensity>.05?'BLOWING · SLOW DOWN':'CLEAR');hud.syncMenu();
+   stormBar.set(intensity,intensity>=.8?'PEAK · LOW GRIP':intensity>.05?'BLOWING · SLOW DOWN':'CLEAR');
+   // Falls use the real 0.17 g, so the readout reports height while in the air.
+   const above=state.pos.y-site.height(state.pos.x,state.pos.z),air=(state.fallVel??0)!==0&&above>.05;
+   stuck=(state.fallVel??0)===0&&lunarCraterDrop(state.pos.x,state.pos.z)>.85&&!state.siteFailed&&!state.jobDone;
+   recoverButton.style.display=stuck?'':'none';
+   hud.set(stuck?'RIG STUCK IN CRATER':air?'AIRBORNE · LOW GRAVITY':'LOW GRAVITY · '+site.gravityScale.toFixed(2)+' G',
+    [stuck?'Press RECOVER RIG to winch out':air?'FALL '+above.toFixed(1)+' M':'Crest a rim fast for airtime']);
+   hud.syncMenu();
   },
-  reset(){clearance.reset();elapsed=0;setLunarStormIntensity(0);},
+  reset(){clearance.reset();elapsed=0;stuck=false;lastObstacles=[];recoverButton.style.display='none';setLunarStormIntensity(0);},
   dispose(){clearance.dispose();hud.dispose();scene.remove(dust);geometry.dispose();material.dispose();setLunarStormIntensity(0);}
  };
 }
