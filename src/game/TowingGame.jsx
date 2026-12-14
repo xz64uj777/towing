@@ -27,7 +27,7 @@ import {surfaceMap,reflectionSky,addRoadsideDetails,addIntegratedChassis} from '
 import {addRotatorBody,detailRotatorRig} from './heavyRotatorModel.js';
 import {addFleetBody,addOffroadBody,detailMediumRig,detailCarrierDeck,addLunarRoverKit} from './fleetModels.js';
 import {steeringStep,brakeStep,chassisGrade,cameraGroundClearance} from './drivingPhysics.js';
-import { canCompleteJob, minimapX, minimapY, wheelLiftCaptureReady, wheelLiftMotionReady, wheelLiftLockReady, wheelLiftStrapReady, wheelLiftTransportReady, winchLoadBand, stopWinchCoast, canPowerBothRecoveryLines, parkingBrakeForRiggers, cameraPresetPose, recoveryYawMoment, recoveryYawStep, cableOverloadStep, cableParted, tipOverStep, truckTipped, TIP_WARNING, addDispatchDamage } from './gameRules.js';
+import { canCompleteJob, minimapX, minimapY, wheelLiftCaptureReady, wheelLiftMotionReady, wheelLiftLockReady, wheelLiftStrapReady, wheelLiftTransportReady, winchLoadBand, stopWinchCoast, canPowerBothRecoveryLines, parkingBrakeForRiggers, cameraPresetPose, recoveryYawMoment, sideSlipYawMoment, recoveryTruckSlipYawRate, recoveryYawStep, cableOverloadStep, cableParted, tipOverStep, truckTipped, TIP_WARNING, addDispatchDamage } from './gameRules.js';
 import {rockImpactDamage,pitGrip,sunkInPit} from './siteHazards.js';
 import { dispatchObjectives, objectiveProgress } from './dispatchObjectives.js';
 import {CAREER_MODE,TEST_MODE,createCareerProfile,normalizeCareerProfile,canLaunchCareerJob,buyCareerTruck,completeCareerJob,acceptCareerJob} from './careerProgress.js';
@@ -863,6 +863,7 @@ export default function TowingGame(){
       const targets=[{...primaryRecoveryTarget(s),vel:s.pickVel,yawRate:s.pickYawVel,rollRate:s.pickRollVel,mass:JOBS[s.jobIndex%JOBS.length].weight||12},{pos:s.secondary.pos,vel:s.secondary.vel,yaw:s.secondary.yaw,roll:s.secondary.roll,contactHull:s.secondary.contactHull,yawRate:s.secondary.yawVel,rollRate:s.secondary.rollVel,mass:JOBS[s.jobIndex%JOBS.length].second?.weight||11,span:JOBS[s.jobIndex%JOBS.length].second?.span??1}];
       const torques=[0,0],yawMoments=[0,0],forces=[V(),V()],truckReaction=V(),wrench={x:0,y:0,z:0,mx:0,mz:0};
       const supportOrigin=s.pos.clone().add(V(0,0,.175).applyAxisAngle(V(0,1,0),-s.yaw));
+      let truckSlipFeedback=0;
       for(let i=0;i<2;i++){
         const line=s.recoveryLines[i],rope=s.recoveryCables[i],target=targets[line.target];
         if(!line.connected||!lineOwner(s,i).boomDeployed||(line.target===1&&!s.secondary.active)){rope.visible=false;line.tension=0;line.strain=0;line.stalled=false;line.previousDistance=null;continue;}
@@ -911,6 +912,8 @@ export default function TowingGame(){
           torques[line.target]+=(cx*direction.y-cy*direction.dot(axis))*pull/(target.mass*8200);
           // Sum both lines before integrating, so neither line gets priority.
           yawMoments[line.target]+=recoveryYawMoment(offset,direction,pull);
+          // A direct cable transmits casualty side-slip to its own truck; redirect anchors and the tandem helper isolate that feedback.
+          if(!helperLine&&!guide&&!second&&!s.loaded&&!s.jobDone&&!s.siteFailed)truckSlipFeedback+=sideSlipYawMoment(target.vel,direction,pull);
           forces[line.target].addScaledVector(V(direction.x,0,direction.z),pull);
         }
       }
@@ -935,6 +938,11 @@ export default function TowingGame(){
        s.vel.x+=support.ax*h;s.vel.z+=support.az*h;
       }
       for(let i=0;i<targets.length;i++)if((i===0&&!s.loaded)||(i===1&&s.secondary.active))targets[i].vel.addScaledVector(forces[i],h/(targets[i].mass*(levelFour?1350:3100)));
+      if(!s.siteFailed&&!s.jobDone&&s.riggersDeployed&&s.parkingBrake){
+        const grip=s.support?Math.min(truckSurface.traction,s.support.grip):truckSurface.traction;
+        s.yaw+=recoveryTruckSlipYawRate(truckSlipFeedback,grip,s.support?.ratio??0,true)*h;
+        s.truck.rotation.y=-s.yaw;
+      }
       primaryYawMoment=yawMoments[0];
       primaryPowered=s.recoveryLines.some(l=>l.connected&&l.target===0&&l.motor>0);
       if(!primaryPowered){s.pickVel.x=stopWinchCoast(s.pickVel.x,h);s.pickVel.z=stopWinchCoast(s.pickVel.z,h);}
