@@ -15,6 +15,14 @@ export function lunarWinchLoad(strain){
  const percent=Math.max(0,Number.isFinite(strain)?strain:0);
  return {percent,level:percent>=85?'OVERLOAD':percent>=60?'CAUTION':'NOMINAL'};
 }
+// Peak dust now has teeth: a slow crosswind shoves the rig off line and the
+// view closes in, so a fast run in the storm risks a rim or a rock.
+export function lunarStormGust(seconds){
+ const intensity=lunarStormIntensityAt(seconds);
+ if(intensity<=0)return {x:0,z:0,strength:0};
+ const t=((seconds%STORM_CYCLE)+STORM_CYCLE)%STORM_CYCLE,strength=1.35*intensity;
+ return {x:strength*Math.sin(t*.9+1.1),z:strength*.45*Math.sin(t*.57),strength};
+}
 let stormIntensity=0;
 export function setLunarStormIntensity(value){stormIntensity=Math.max(0,Math.min(1,Number(value)||0));}
 // Deep craters with steep walls. Their rims sit clear of the marked route, so
@@ -37,6 +45,12 @@ export function craterEscapePoint(x,z,obstacles=[]){
  return null;
 }
 export const CRATER_EXTRACT_FEE=250;
+// The optional detour: a survey sample sits on the floor of the nearest crater.
+// Drop in, collect it, then RECOVER RIG back to firm ground. The job pays the
+// bonus on top of the dispatch fee.
+export const SAMPLE={x:-11.6,z:-17};
+export const SAMPLE_BONUS=600;
+export const sampleReached=(x,z)=>Math.hypot(x-SAMPLE.x,z-SAMPLE.z)<2.8;
 const height=(x,z)=>{
  // Keep the marked recovery corridor gently rolling; deep craters sit off-route.
  const route=1-smooth(3.5,7,Math.abs(x));
@@ -53,8 +67,8 @@ const surface=(x,z)=>{
   :{name:'LOOSE REGOLITH',traction:.43*(1-.24*stormIntensity),lateralGrip:.39*(1-.28*stormIntensity),drag:1.48*(1+.18*stormIntensity),depth:0};
 };
 const job={
- name:'Lunar Rover Recovery',x:2.2,z:-48,pay:3200,kind:'tow',truck:'urban',vehicle:'suv',weight:1.65,
- brief:'Recover a disabled lunar rover from the regolith survey track. Follow the marked route around crater rims and scattered rocks, use the Urban Wrecker wheel-lift to secure the rover, then return it to the habitat depot. Loose regolith has limited traction.'
+ name:'Lunar Rover Recovery',x:2.2,z:-48,pay:4200,kind:'tow',truck:'urban',vehicle:'suv',weight:1.65,
+ brief:'Recover a disabled lunar rover from the regolith survey track. Follow the marked route around crater rims and scattered rocks, use the Urban Wrecker wheel-lift to secure the rover, then return it to the habitat depot. A survey sample on the near crater floor pays a bonus. Loose regolith has limited traction, and peak dust storms gust and close the view.'
 };
 const site={kind:'lunar_recovery',gravityScale:.165,start:{x:0,z:9},goals:[{x:0,z:23,r:4}],bounds:{minX:-25,maxX:25,minZ:-60,maxZ:33},height,surface};
 
@@ -106,6 +120,13 @@ function buildSite(T,scene){
   const h=height(x,z);const mesh=make('lunar surface rock',rockGeo,rock,x,h+r*.40,z);mesh.scale.set(r*1.25,r*.76,r);mesh.rotation.set(.12,x*.27,z*.19);
   obstacles.push({x,z,r:r*.82,hazard:true,label:'surface rock'});
  }
+ // The optional survey sample sits on the nearest crater floor, marked by a
+ // small beacon so the detour reads from the route.
+ const sampleGroup=new T.Group();sampleGroup.name='lunar survey sample';scene.add(sampleGroup);
+ const sampleY=height(SAMPLE.x,SAMPLE.z);
+ make('lunar sample canister',new T.CylinderGeometry(.26,.30,.62,10),gold,SAMPLE.x,sampleY+.36,SAMPLE.z,sampleGroup);
+ make('lunar sample beacon mast',new T.CylinderGeometry(.05,.05,.95,6),white,SAMPLE.x,sampleY+.95,SAMPLE.z,sampleGroup);
+ box('lunar sample beacon flag',[.52,.30,.05],[SAMPLE.x+.26,sampleY+1.34,SAMPLE.z],gold,sampleGroup);
  // The live casualty at the pickup is the rover: TowingGame paints the tow
  // vehicle white and adds the lunar kit, so no second car sits in the same spot.
  // Depot apron and habitat silhouettes sit behind the start point, clear of the service bay.
@@ -117,13 +138,42 @@ function buildSite(T,scene){
  }
  return {ground,obstacles};
 }
+// Persistent tyre tracks: loose regolith keeps a mark. One fixed ribbon per read
+// frame pair, so this stays at two draw calls however far the rig drives.
+function createTyreTracks(T,scene,groundHeight){
+ const MAX=180,positions=new Float32Array(MAX*4*3),index=[];
+ for(let i=0;i<MAX;i++){const b=i*4;index.push(b,b+1,b+2,b+2,b+1,b+3);}
+ const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(positions,3));geometry.setIndex(index);
+ const material=new T.MeshBasicMaterial({color:0x35312c,transparent:true,opacity:.45,depthWrite:false,side:T.DoubleSide});
+ const mesh=new T.Mesh(geometry,material);mesh.name='lunar tyre tracks';mesh.frustumCulled=false;mesh.renderOrder=1;scene.add(mesh);
+ let cursor=0,previous=null;
+ const put=(x,z,offset)=>{positions[offset]=x;positions[offset+1]=groundHeight(x,z)+.045;positions[offset+2]=z;};
+ return {
+  add(a,b){
+   if(previous){
+    const o=cursor*12;
+    put(previous.a.x,previous.a.z,o);put(previous.b.x,previous.b.z,o+3);
+    put(a.x,a.z,o+6);put(b.x,b.z,o+9);
+    cursor=(cursor+1)%MAX;geometry.attributes.position.needsUpdate=true;
+   }
+   previous={a:{x:a.x,z:a.z},b:{x:b.x,z:b.z}};
+  },
+  clear(){positions.fill(0);cursor=0;previous=null;geometry.attributes.position.needsUpdate=true;},
+  dispose(){scene.remove(mesh);geometry.dispose();material.dispose();}
+ };
+}
 function createRuntime(T,scene,host,s,ctx){
  scene.background=new T.Color(0x10182b);scene.fog=new T.Fog(0x10182b,105,240);
  scene.traverse(o=>{if(o.isDirectionalLight)o.intensity=1.15;if(o.isHemisphereLight)o.intensity=1.35;});
  const clearance=createUrbanClearanceRuntime(host,ctx,{heading:'LUNAR ROVER RECOVERY',limit:3,objective:'Low gravity reduces slope pull; avoid rocks and crater rims, recover the rover, return to habitat.'});
  const hud=createLevelHud(host);hud.el.style.top='calc(164px + env(safe-area-inset-top))';
- const tensionBar=hud.bar('REINFORCED LINE','#65d8bd'),stormBar=hud.bar('DUST STORM','#d7a84b');
- let stuck=false,lastObstacles=[];
+ const sampleBar=hud.bar('SAMPLE','#65d8bd'),stormBar=hud.bar('DUST STORM','#d7a84b');
+ const sample=scene.getObjectByName('lunar survey sample'),tracks=createTyreTracks(T,scene,site.height);
+ const trackLeft=new T.Vector3(),trackRight=new T.Vector3();
+ // The game audio reads these flags: no air carries sound here, and the storms
+ // are announced on the suit radio.
+ s.airless=true;
+ let stuck=false,lastObstacles=[],sampleTaken=false,trackFrom=null;
  // Emergency way out of a crater: the drone winches the rig back to firm ground.
  // The fee is a repair cost, so it never exceeds the dispatch pay.
  const recoverButton=hud.button('RECOVER RIG',()=>{
@@ -131,7 +181,7 @@ function createRuntime(T,scene,host,s,ctx){
   const spot=craterEscapePoint(s.pos.x,s.pos.z,lastObstacles);
   if(!spot){ctx.notify('NO FIRM GROUND WITHIN REACH. MENU → RESTART JOB.');return;}
   s.pos.set(spot.x,site.height(spot.x,spot.z),spot.z);
-  s.vel.set(0,0,0);s.pickVel?.set(0,0,0);
+  s.vel.set(0,0,0);s.pickVel?.set(0,0,0);s.pickPos.y=site.height(s.pickPos.x,s.pickPos.z);
   s.fallVel=0;s.grounded=true;s.fallStart=s.pos.y;s.pitNotice=false;
   s.recoveryDamage=addDispatchDamage(s.recoveryDamage,CRATER_EXTRACT_FEE,job.pay);
   ctx.notify('RECOVERY DRONE: rig winched out of the crater. −$'+CRATER_EXTRACT_FEE+' damage.');
@@ -151,26 +201,57 @@ function createRuntime(T,scene,host,s,ctx){
   update(state,dt,obstacles=[]){
    clearance.update(state,dt,obstacles);lastObstacles=obstacles;elapsed+=Math.max(0,dt||0);
    const intensity=lunarStormIntensityAt(elapsed);setLunarStormIntensity(intensity);
-   const attr=geometry.attributes.position,array=attr.array;
    const step=Math.max(0,dt||0);
+   const attr=geometry.attributes.position,array=attr.array;
    for(let i=0;i<count;i++){
     const j=i*3;array[j]+=step*(1.1+3.7*intensity)*speeds[i];array[j+2]+=step*(.35+1.3*intensity)*speeds[i];
     if(array[j]>34)array[j]=-34;if(array[j+2]>36)array[j+2]=-62;
    }
    attr.needsUpdate=true;material.opacity=.025+.43*intensity;material.size=.24+.16*intensity;
-   const line=lunarWinchLoad(state.cableStrain),lineColor=line.level==='OVERLOAD'?'#f06352':line.level==='CAUTION'?'#e9bb53':'#65d8bd';
-   tensionBar.set(line.percent/100,`${line.percent.toFixed(0)}% · ${line.level}`,lineColor);
-   stormBar.set(intensity,intensity>=.8?'PEAK · LOW GRIP':intensity>.05?'BLOWING · SLOW DOWN':'CLEAR');
+   // Peak dust shoves a moving rig and closes the view. Parked rigs still feel it.
+   const gust=lunarStormGust(elapsed);
+   if(gust.strength>0){state.vel.x+=gust.x*step;state.vel.z+=gust.z*step;}
+   scene.fog.near=105-52*intensity;scene.fog.far=240-165*intensity;
+   state.lunarStorm=intensity;
+   if(!sampleTaken&&sampleReached(state.pos.x,state.pos.z)){
+    sampleTaken=true;if(sample)sample.visible=false;
+    state.bonusPay=(state.bonusPay??0)+SAMPLE_BONUS;
+    ctx.notify('LUNAR SAMPLE SECURED +$'+SAMPLE_BONUS+' BONUS. Press RECOVER RIG to leave the crater.');
+   }
+   sampleBar.set(sampleTaken?1:0,sampleTaken?'SECURED +$'+SAMPLE_BONUS:'ON CRATER FLOOR',sampleTaken?'#65d8bd':'#d7a84b');
+   stormBar.set(intensity,intensity>=.8?'PEAK · GUSTS · LOW GRIP':intensity>.05?'BLOWING · SLOW DOWN':'CLEAR');
    // Falls use the real 0.17 g, so the readout reports height while in the air.
    const above=state.pos.y-site.height(state.pos.x,state.pos.z),air=(state.fallVel??0)!==0&&above>.05;
    stuck=(state.fallVel??0)===0&&lunarCraterDrop(state.pos.x,state.pos.z)>.85&&!state.siteFailed&&!state.jobDone;
    recoverButton.style.display=stuck?'':'none';
-   hud.set(stuck?'RIG STUCK IN CRATER':air?'AIRBORNE · LOW GRAVITY':'LOW GRAVITY · '+site.gravityScale.toFixed(2)+' G',
-    [stuck?'Press RECOVER RIG to winch out':air?'FALL '+above.toFixed(1)+' M':'Crest a rim fast for airtime']);
+   if(state.jobDone){
+    hud.set('MISSION COMPLETE',[sampleTaken?'Sample secured +$'+SAMPLE_BONUS:'Sample left on the floor','Rover delivered to the habitat']);
+   }else{
+    hud.set(stuck?'RIG STUCK IN CRATER':air?'AIRBORNE · LOW GRAVITY':'LOW GRAVITY · '+site.gravityScale.toFixed(2)+' G',
+     [stuck?'Press RECOVER RIG to winch out':air?'FALL '+above.toFixed(1)+' M':sampleTaken?'Sample secured — return to depot':'Sample in the near crater: +$'+SAMPLE_BONUS]);
+   }
+   // Tyre tracks are laid only while the rig is on the ground and still working.
+   const wheels=state.truck?.userData?.wheels;
+   if(wheels&&wheels.length>=4&&(state.fallVel??0)===0){
+    const rear=wheels.filter(w=>w.position.z>0).sort((a,b)=>a.position.x-b.position.x);
+    if(rear.length>=2){
+     const left=state.truck.localToWorld(trackLeft.set(rear[0].position.x,.02,rear[0].position.z));
+     const right=state.truck.localToWorld(trackRight.set(rear[rear.length-1].position.x,.02,rear[rear.length-1].position.z));
+     const mx=(left.x+right.x)/2,mz=(left.z+right.z)/2;
+     if(!trackFrom||Math.hypot(mx-trackFrom.x,mz-trackFrom.z)>.8){tracks.add(left,right);trackFrom={x:mx,z:mz};}
+    }
+   }
    hud.syncMenu();
   },
-  reset(){clearance.reset();elapsed=0;stuck=false;lastObstacles=[];recoverButton.style.display='none';setLunarStormIntensity(0);},
-  dispose(){clearance.dispose();hud.dispose();scene.remove(dust);geometry.dispose();material.dispose();setLunarStormIntensity(0);}
+  reset(){
+   clearance.reset();elapsed=0;stuck=false;lastObstacles=[];sampleTaken=false;trackFrom=null;
+   if(sample)sample.visible=true;tracks.clear();s.bonusPay=0;s.lunarStorm=0;s.pitNotice=false;
+   recoverButton.style.display='none';setLunarStormIntensity(0);scene.fog.near=105;scene.fog.far=240;
+  },
+  dispose(){
+   clearance.dispose();hud.dispose();tracks.dispose();sample?.removeFromParent();
+   scene.remove(dust);geometry.dispose();material.dispose();setLunarStormIntensity(0);
+  }
  };
 }
 export const lunarRecoveryLevel={job,site,buildSite,createRuntime};
