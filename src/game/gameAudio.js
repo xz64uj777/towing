@@ -261,5 +261,6 @@ export function createGameAudio(){
   try{master?.disconnect();compressor?.disconnect();if(ctx&&ctx.state!=='closed')Promise.resolve(ctx.close()).catch(()=>{});}catch{}
   nodes=[];loops={};effects={};ctx=null;master=null;compressor=null;previous=null;
  }
- return {unlock,update,desertEvent,silence,close};
+ function play(kind){if(kind==='impact')effect('heavy',.27);}
+ return {unlock,update,desertEvent,play,silence,close};
 }
