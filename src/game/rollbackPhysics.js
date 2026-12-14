@@ -18,7 +18,7 @@ export const rollbackReady=(d,x,z,yaw,scale)=>rollbackAligned(x,yaw,scale)&&z>=r
 export const rollbackCanConnect=(d,x,z,yaw,scale)=>Math.abs(x)<=1.25&&Math.abs(yaw)<=.70&&z>=rollbackGroundLimit(d,scale);
 
 // Tire centers must fit inside the deck's usable width before either axle enters.
-// No automatic sideways translation or heading correction is applied on the ramp.
+// The entry gate stays strict; only an aligned, supported axle can receive gentle centering.
 export function rollbackAligned(x,yaw,scale){
  return Math.abs(yaw)<=.15&&Math.abs(x)+1.55*scale*Math.abs(Math.sin(yaw))<=.27;
 }
@@ -90,6 +90,18 @@ export function rollbackBedMotionBlocked(before,after,x,z,yaw,scale){
 export const rollbackDamage=(damage,pay)=>Math.min(Math.max(0,pay),Math.max(0,damage)+75);
 export const rollbackNetPay=(pay,damage)=>Math.max(0,pay-Math.max(0,damage));
 
+// Both tires of the leading axle must be supported by the deck.
+// yaw is the error relative to the loading direction, including reverse loading.
+export function rollbackLeadingTiresOnRamp(deck,x,z,yaw,scale){
+ if(![deck?.frontZ,deck?.rearZ,x,z,yaw,scale].every(Number.isFinite)||scale<=0)return false;
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ for(const side of [-1,1]){
+  const tireX=x+scale*(side*1.06*c+1.55*s);
+  const tireZ=z+scale*(side*1.06*s-1.55*c);
+  if(Math.abs(tireX)>1.275||tireZ<deck.frontZ||tireZ>deck.rearZ)return false;
+ }
+ return true;
+}
 // Light self-centering help once the car is on the ramp and being winched.
 // Returns a gentle lateral force (truck-local X) toward the center of the bed.
 // Intentionally weak so it only reduces frustration after a reasonable approach.
