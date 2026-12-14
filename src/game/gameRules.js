@@ -102,6 +102,23 @@ export function recoveryEyeSpeed(velocity,offset,direction,yawRate,rollRate=0,ya
         (velocity.z+yawRate*offset.x+wx*offset.y)*direction.z;
 }
 
+// Game-tuned lateral cable feedback, separate from the casualty's eye torque.
+export function sideSlipYawMoment(casualtyVel,pullDirection,tension,scale=.00012){
+ if(!casualtyVel||!pullDirection||![casualtyVel.x,casualtyVel.z,pullDirection.x,pullDirection.z,tension,scale].every(Number.isFinite)||tension<=0)return 0;
+ const sideSlip=casualtyVel.x*-pullDirection.z+casualtyVel.z*pullDirection.x;
+ return sideSlip*tension*scale;
+}
+
+// Convert feedback to a small truck yaw rate; planted riggers strongly resist twisting.
+export function recoveryTruckSlipYawRate(feedback,traction,supportRatio,rigged){
+ if(![feedback,traction,supportRatio].every(Number.isFinite))return 0;
+ const grip=Math.max(0,Math.min(1,traction));
+ const overload=Math.max(0,Math.min(1,supportRatio-.65));
+ const mobility=rigged?.012+.045*(1-grip)+.055*overload:.035+.055*(1-grip);
+ const cap=rigged?.035+.045*(1-grip)+.04*overload:.12;
+ return Math.max(-cap,Math.min(cap,feedback*mobility));
+}
+
 export function recoveryYawStep(rate,moment,mass,seconds,powered){
  // Game-tuned yaw inertia (dispatch tonnes), viscous damping and a speed limit.
  // Braked drums still exert torque; idle winches damp residual movement more strongly.
