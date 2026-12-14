@@ -143,7 +143,12 @@ The game uses simplified, game-tuned physics. It is **not real-world towing or r
 
 ## Development
 
-The main project is the browser game, built with **React, Three.js and Vite** and deployed to GitHub Pages using GitHub Actions. The earlier Godot/Android experiment remains in the repository.
+### Project tracks
+
+- **Browser game — primary development track.** React, Three.js and Vite; gameplay source lives in `src/`. GitHub Actions builds and publishes the playable game to GitHub Pages. Recent missions and physics improvements target this version.
+- **Godot / Android — experimental track.** The earlier Godot project (`project.godot`, `scenes/`, `scripts/` and `export_presets.cfg`) is retained for experimentation. A separate, manually triggered Android APK workflow exists, but Android feature parity and release readiness are not currently verified. The browser release is the supported way to play the latest gameplay updates.
+
+The two tracks use separate build pipelines; changes to the browser game do not automatically update the Godot/Android project.
 
 Requires Node.js 22.12+ (or a supported Node 20.19+ release).
 
