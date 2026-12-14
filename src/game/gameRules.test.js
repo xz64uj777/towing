@@ -1234,3 +1234,19 @@ test('truck yaw is limited and planted outriggers resist lateral feedback',()=>{
  assert.equal(recoveryTruckSlipYawRate(-feedback,1,.2,true),-firm);
  assert.ok(Math.abs(firm)<Math.abs(recoveryTruckSlipYawRate(feedback,1,.2,false)));
 });
+
+import {rollbackCenteringForce,rollbackLeadingTiresOnRamp} from './rollbackPhysics.js';
+test('rollback centering is gentle, symmetric and inactive without supported tires or winching',()=>{
+ const d=rollbackDeck(1,1),scale=.92,edge=rollbackGroundLimit(d,scale);
+ assert.equal(rollbackLeadingTiresOnRamp(d,.12,edge+.1,0,scale),false);
+ assert.equal(rollbackLeadingTiresOnRamp(d,.12,edge-.1,0,scale),true);
+ assert.equal(rollbackLeadingTiresOnRamp(d,0,edge-.01,.12,scale),false,'one leading tire still beyond the ramp');
+ assert.equal(rollbackLeadingTiresOnRamp(d,.6,edge-.25,0,scale),false,'tire outside bed width');
+ assert.equal(rollbackLeadingTiresOnRamp(d,0,d.frontZ,0,scale),false,'leading tires beyond front stop');
+ assert.equal(rollbackCenteringForce(.12,false,true),0);
+ assert.equal(rollbackCenteringForce(.12,true,false),0);
+ assert.ok(rollbackCenteringForce(.12,true,true)<0);
+ assert.equal(rollbackCenteringForce(-.12,true,true),-rollbackCenteringForce(.12,true,true));
+ assert.ok(Math.abs(rollbackCenteringForce(.12,true,true))<.1);
+ assert.ok(!rollbackAligned(.6,0,scale),'assist never overrides alignment gate');
+});
