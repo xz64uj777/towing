@@ -1,6 +1,6 @@
 import {trackMotion,cableBreaks,damagedTrackSpeed,tankAhead,trackServiceReady,desertSurface,HERCULES_PINTLE,ABRAMS_TOW_LUG,TANK_TOW_DISTANCE,tankTowAlignment} from './trackedRecovery.js';
 import {addTrackedBody,moveTracks,trackedDust,trackedTowMounts,trackedTowBar} from './trackedModels.js';
-import {anchorCapacity,redirectLoad,anchorSlip} from './temporaryAnchors.js';
+import {anchorCapacity, redirectLoad, anchorSlip, anchorSetProgress, effectiveAnchorCapacity} from './temporaryAnchors.js';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {levelFourHeight,levelFourSlope,levelFourDownhillAcceleration,LEVEL_FOUR_STAGING,ravineSinkholeDepth} from './levelFourTerrain.js';
@@ -473,14 +473,14 @@ export default function TowingGame(){
     const weight=new THREE.Mesh(new THREE.BoxGeometry(.78,.40,.64),stake.material);
     weight.position.y=.2;weight.visible=false;marker.add(weight);
     marker.visible=false;scene.add(marker);
-    riggingAnchors.push({id:'placed'+i,label:'YOUR ANCHOR '+(i===0?'A':'B'),pos:null,marker});
+    riggingAnchors.push({id:'placed'+i,label:'YOUR ANCHOR '+(i===0?'A':'B'),pos:null,marker,setProgress:0,currentLoad:0});
   }
   const recoveryCables=[0,1].map(i=>{const geometry=cableBuffer();const line=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:i===0?0xf0b73b:0x55d3ec}));line.frustumCulled=false;line.visible=false;scene.add(line);return line;});
   const frontAnchors=site?.kind==='woodland'&&type.id==='offroad'?riggingAnchors:null;
   const loseAnchor=(s,slot)=>{
     if(!slot||!s.riggingAnchors[slot]?.pos)return;
     const anchor=s.riggingAnchors[slot];
-    anchor.pos=null;anchor.marker.visible=false;
+    anchor.pos=null;anchor.setProgress=0;anchor.currentLoad=0;anchor.marker.visible=false;
     if(s.frontWinch?.anchor===slot)s.frontWinch=makeFrontWinch();
     if(s.hookRedirect===slot){s.hook=false;s.hookRedirect=0;s.winch=false;s.winchOut=false;s.tension=0;}
     for(const line of s.recoveryLines)if(line.redirect===slot||line.secondRedirect===slot){
@@ -488,11 +488,15 @@ export default function TowingGame(){
     }
     setNotice(anchor.label+' PULLED LOOSE. Choose a firmer spot or reduce the load.');
   };
+  const anchorHoldingCapacity=a=>effectiveAnchorCapacity(a.capacity??58000,a.setProgress??0);
   const overloadAnchor=(s,slot,load,neighbors,h)=>{
     const a=s.riggingAnchors[slot];
-    if(!a?.pos||load<=(a.capacity??58000))return false;
+    if(!a?.pos)return false;
+    a.currentLoad=Math.max(a.currentLoad??0,load);
+    const capacity=anchorHoldingCapacity(a);
+    if(load<=capacity)return false;
     if(a.tree||!a.marker){loseAnchor(s,slot);return true;}
-    const slip=anchorSlip(load,a.capacity??58000,a.travel??0,h);
+    const slip=anchorSlip(load,capacity,a.travel??0,h);
     a.travel=slip.travel;
     const direction=V();
     for(const p of neighbors){if(p)direction.add(p.clone().sub(a.pos).normalize());}
@@ -588,6 +592,11 @@ export default function TowingGame(){
    if(restoring&&pendingRestore.current===checkpoint)pendingRestore.current=null;
    const frameSeconds=Math.max(0,(now-last)/1000);const dt=Math.min(.033,frameSeconds);last=now;if(!document.hidden&&(Math.abs(s.throttle)>.1||s.vel.length()>.6||s.winch||s.winchOut||s.frontWinch?.motor||s.recoveryLines.some(l=>l.motor)||Math.abs(s.boomControl)>.1||Math.abs(s.liftControl)>.1||Math.abs(s.bladeInput)>.1||Math.abs(s.helperState?.throttle??0)>.1))s.autosaveActive+=dt;const steps=Math.max(1,Math.ceil(dt/(1/120)));const h=dt/steps;
    for(let n=0;n<steps;n++){
+     // Advance once per substep, using the previous substep's measured load.
+     for(const a of s.riggingAnchors)if(a.pos){
+       a.setProgress=anchorSetProgress(a.setProgress??0,h,(a.currentLoad??0)>500);
+       a.currentLoad=0;
+     }
     s.rockCool=Math.max(0,(s.rockCool??0)-h);
     const forward=V(Math.sin(s.yaw),0,-Math.cos(s.yaw));const right=V(Math.cos(s.yaw),0,Math.sin(s.yaw));
     const truckSurface=surfaceAt(s.pos);
@@ -654,7 +663,8 @@ export default function TowingGame(){
       if(outward.lengthSq()>1e-8)outward.normalize();
       const radial=s.vel.dot(outward);
       const load=Math.max(step.tension,demand+Math.max(0,radial)*1000);
-      if(load>=breakingLoad&&breakingLoad<=(anchor.capacity??58000)){
+       anchor.currentLoad=Math.max(anchor.currentLoad??0,load);
+      if(load>=breakingLoad&&breakingLoad<=anchorHoldingCapacity(anchor)){
         s.frontWinch=makeFrontWinch();
         setNotice('FRONT WINCH CABLE SNAPPED. Reconnect to recover.');
       }else if(!overloadAnchor(s,s.frontWinch.anchor,load,[head],h)){
@@ -662,7 +672,7 @@ export default function TowingGame(){
         else if(s.frontWinch.motor===0&&distance>=step.spool-.05&&radial>0){
           // A fast impact can overload the line even before visible stretch develops.
           const shock=12000*radial/Math.max(.15,h);
-          if(shock>=breakingLoad&&breakingLoad<=(anchor.capacity??58000)){
+          if(shock>=breakingLoad&&breakingLoad<=anchorHoldingCapacity(anchor)){
             s.frontWinch=makeFrontWinch();setNotice('FRONT WINCH CABLE SNAPPED. Reconnect to recover.');
           }else if(!overloadAnchor(s,s.frontWinch.anchor,Math.max(load,shock),[head],h)){
             s.vel.addScaledVector(outward,-radial);
@@ -871,7 +881,7 @@ export default function TowingGame(){
         const stabilitySpeed=helperLine?.70:(contacts<4||(s.support?.ratio??0)>=.95)?.40:1;
         const prevTension = line.tension || 0;
         const prior = cableLoadWithSnap(distance, line.spool, pathSpeed, limit, prevTension);
-        if(!s.siteFailed&&(safe||(line.motor<0&&owner.parkingBrake&&(helperLine||owner.riggersDeployed)))&&line.motor!==0)line.spool=cableReelStep(line.spool,line.motor,(2.1+careerRef.current.winch*.35)*settingsRef.current.winch*winchSpeedFactor(s.winchSpeed)*(line.motor>0?stabilitySpeed:1),h,prior.tension,limit);
+        if(!s.siteFailed&&(safe||(line.motor<0&&owner.parkingBrake&&(helperLine||owner.riggersDeployed)))&&line.motor!==0)line.spool=cableReelStep(line.spool,line.motor,(2.1+careerRef.current.winch*.35)*(s.type.id==='rotator'&&!s.tandemHelper?(i===0?1.25:.80):1)*settingsRef.current.winch*winchSpeedFactor(s.winchSpeed)*(line.motor>0?stabilitySpeed:1),h,prior.tension,limit);
         const offset=anchor.clone().sub(target.pos).sub(V(0,recoveryLift(target),0));
         // A braked idle drum still carries load. The meter shows line tension,
         // while the chassis receives the vector sum of the supporting legs.
@@ -1398,7 +1408,7 @@ export default function TowingGame(){
       const capacity=anchorCapacity(surface,Math.hypot(slope.x,slope.z),!!tree);
       if(!capacity){setNotice('This ground will not hold an anchor. Try firmer or flatter terrain.');return;}
       const slot=s.anchorPlacement.slot,a=s.riggingAnchors[slot];
-      a.pos=point;a.capacity=capacity;a.travel=0;a.tree=!!tree;a.ballast=ballast;a.marker.position.set(x,y,z);a.marker.visible=true;
+      a.pos=point;a.capacity=capacity;a.travel=0;a.setProgress=0;a.currentLoad=0;a.tree=!!tree;a.ballast=ballast;a.marker.position.set(x,y,z);a.marker.visible=true;
       a.marker.children[0].visible=!tree&&!ballast;
       a.marker.children[2].visible=ballast;
       if(index===null)s.hookRedirect=slot;
@@ -1530,7 +1540,7 @@ export default function TowingGame(){
   s.pointers.clear();s.drag=null;s.pinch=null;
   setPlacingAnchor(false);setNotice('');
   stopTruckInputs(s);setSteerVisual(0);setBoomStick({x:0,y:0});
-  const idx=careerRef.current.job%JOBS.length,config=siteConfig(idx),terrainHeight=config?(x,z)=>siteHeight(idx,x,z):idx===4?lakeHeight:levelFourHeight,start=config?.start.z??(s.levelFour?Math.min(-49,JOBS[idx].z+15):7);s.siteFailed=false;s.tipRisk=0;s.tipWarned=false;s.tipRoll=0;s.reached=false;s.upright=false;s.rockCool=0;s.pitNotice=false;s.bladeDepth=0;s.bladeInput=0;s.auxDeployed=false;s.herculesBoomOpen=false;s.herculesBoomTravel=0;s.hoistLength=.55;s.hoistMotor=0;s.tankTrackReady=false;s.tankWinchEnd=1;s.tankTowReverse=false;s.sandSink=0;s.woodlandExtracted=false;s.woodlandBogged=false;if(s.frontWinch)s.frontWinch=makeFrontWinch();setShowFrontWinch(false);if(s.tandemHelper)s.helperState=makeHelperState(V);s.tandemUsed=[false,false];s.tandemSelected=0;setActiveRecoveryLine(0);const startX=config?.start.x??0;s.pos.set(startX,s.levelFour?terrainHeight(startX,start):0,start);s.vel.set(0,0,0);s.yaw=0;s.steerAngle=0;const job=JOBS[careerRef.current.job%JOBS.length];s.pickPos.set(job.x,s.levelFour?terrainHeight(job.x,job.z):0,job.z);s.pickYaw=-.18;s.pickYawVel=0;s.pickRoll=job.roll??0;s.pickRollVel=0;s.secondary.active=!!job.second;s.secondary.mesh.visible=!!job.second;s.secondary.pos.set(job.second?.x??-22,s.levelFour?terrainHeight(job.second?.x??-22,job.second?.z??-106):0,job.second?.z??-106);s.secondary.vel.set(0,0,0);s.secondary.roll=job.second?.roll??0;s.secondary.rollVel=0;s.secondary.yaw=job.second?.yaw??-.1;s.secondary.yawVel=0;for(const line of s.recoveryLines){line.connected=false;line.spool=20;line.motor=0;line.tension=0;line.target=0;line.point=0;line.redirect=0;line.secondRedirect=0;line.customPoint=null;line.doubled=false;line.strain=0;line.stalled=false;line.wear=0;line.previousDistance=null;}for(const anchor of s.riggingAnchors){if(anchor.marker){anchor.pos=null;anchor.marker.visible=false;}}s.hookPoint=0;s.hookRedirect=0;for(const rope of s.recoveryCables)rope.visible=false;s.jobIndex=careerRef.current.job;s.jobDone=false;s.dropoffArrived=false;s.dropoffComplete=false;s.autoUnload=false;s.autoLoad=false;s.heavyRecovery=job.kind==='heavy';s.loaded=false;s.prevHitch=null;s.strapsOn=false;s.bedTilt=false;s.bedSlide=0;s.bedProgress=0;s.bedSlideControl=0;s.bedTiltControl=0;s.recoveryDamage=0;s.bedContactLatch=false;s.rollbackLoadX=0;s.rollbackLoadYaw=0;s.rollbackLoadZ=0;s.rollbackBlocked=false;s.zone.position.set(config?.goals[0].x??(job.kind==='tow'||job.kind==='flatbed'?0:2),config&&(config.kind==='woodland'||idx>=11)?terrainHeight(config.goals[0].x,config.goals[0].z)+.085:.12,config?.goals[0].z??(job.kind==='tow'||job.kind==='flatbed'?23:job.z));s.pickVel.set(0,0,0);s.hook=false;s.winch=false;s.winchOut=false;s.parkingBrake=false;s.boomDeployed=false;s.boomAngle=.36;s.boomSwing=0;s.boomExtension=0;s.boomControl=0;s.boomExtendControl=0;s.boomSwingControl=0;s.liftDeployed=false;s.liftHeight=0;s.liftExtension=0;s.liftControl=0;s.liftExtendControl=0;s.liftHydraulicX=0;s.liftHydraulicY=0;s.gridWidth=0;s.armsClosed=false;s.riggersDeployed=false;s.support=null;s.padContacts=[];s.supportRatio=0;s.suspension={pitch:0,roll:0,heave:0};s.cableLength=14;s.previousCableDistance=null;s.cableStrain=0;s.cableStalled=false;s.autosaveBaseline=captureRecoverySave(careerRef.current,s);s.autosaveActive=0;
+  const idx=careerRef.current.job%JOBS.length,config=siteConfig(idx),terrainHeight=config?(x,z)=>siteHeight(idx,x,z):idx===4?lakeHeight:levelFourHeight,start=config?.start.z??(s.levelFour?Math.min(-49,JOBS[idx].z+15):7);s.siteFailed=false;s.tipRisk=0;s.tipWarned=false;s.tipRoll=0;s.reached=false;s.upright=false;s.rockCool=0;s.pitNotice=false;s.bladeDepth=0;s.bladeInput=0;s.auxDeployed=false;s.herculesBoomOpen=false;s.herculesBoomTravel=0;s.hoistLength=.55;s.hoistMotor=0;s.tankTrackReady=false;s.tankWinchEnd=1;s.tankTowReverse=false;s.sandSink=0;s.woodlandExtracted=false;s.woodlandBogged=false;if(s.frontWinch)s.frontWinch=makeFrontWinch();setShowFrontWinch(false);if(s.tandemHelper)s.helperState=makeHelperState(V);s.tandemUsed=[false,false];s.tandemSelected=0;setActiveRecoveryLine(0);const startX=config?.start.x??0;s.pos.set(startX,s.levelFour?terrainHeight(startX,start):0,start);s.vel.set(0,0,0);s.yaw=0;s.steerAngle=0;const job=JOBS[careerRef.current.job%JOBS.length];s.pickPos.set(job.x,s.levelFour?terrainHeight(job.x,job.z):0,job.z);s.pickYaw=-.18;s.pickYawVel=0;s.pickRoll=job.roll??0;s.pickRollVel=0;s.secondary.active=!!job.second;s.secondary.mesh.visible=!!job.second;s.secondary.pos.set(job.second?.x??-22,s.levelFour?terrainHeight(job.second?.x??-22,job.second?.z??-106):0,job.second?.z??-106);s.secondary.vel.set(0,0,0);s.secondary.roll=job.second?.roll??0;s.secondary.rollVel=0;s.secondary.yaw=job.second?.yaw??-.1;s.secondary.yawVel=0;for(const line of s.recoveryLines){line.connected=false;line.spool=20;line.motor=0;line.tension=0;line.target=0;line.point=0;line.redirect=0;line.secondRedirect=0;line.customPoint=null;line.doubled=false;line.strain=0;line.stalled=false;line.wear=0;line.previousDistance=null;}for(const anchor of s.riggingAnchors){if(anchor.marker){anchor.pos=null;anchor.setProgress=0;anchor.currentLoad=0;anchor.marker.visible=false;}}s.hookPoint=0;s.hookRedirect=0;for(const rope of s.recoveryCables)rope.visible=false;s.jobIndex=careerRef.current.job;s.jobDone=false;s.dropoffArrived=false;s.dropoffComplete=false;s.autoUnload=false;s.autoLoad=false;s.heavyRecovery=job.kind==='heavy';s.loaded=false;s.prevHitch=null;s.strapsOn=false;s.bedTilt=false;s.bedSlide=0;s.bedProgress=0;s.bedSlideControl=0;s.bedTiltControl=0;s.recoveryDamage=0;s.bedContactLatch=false;s.rollbackLoadX=0;s.rollbackLoadYaw=0;s.rollbackLoadZ=0;s.rollbackBlocked=false;s.zone.position.set(config?.goals[0].x??(job.kind==='tow'||job.kind==='flatbed'?0:2),config&&(config.kind==='woodland'||idx>=11)?terrainHeight(config.goals[0].x,config.goals[0].z)+.085:.12,config?.goals[0].z??(job.kind==='tow'||job.kind==='flatbed'?23:job.z));s.pickVel.set(0,0,0);s.hook=false;s.winch=false;s.winchOut=false;s.parkingBrake=false;s.boomDeployed=false;s.boomAngle=.36;s.boomSwing=0;s.boomExtension=0;s.boomControl=0;s.boomExtendControl=0;s.boomSwingControl=0;s.liftDeployed=false;s.liftHeight=0;s.liftExtension=0;s.liftControl=0;s.liftExtendControl=0;s.liftHydraulicX=0;s.liftHydraulicY=0;s.gridWidth=0;s.armsClosed=false;s.riggersDeployed=false;s.support=null;s.padContacts=[];s.supportRatio=0;s.suspension={pitch:0,roll:0,heave:0};s.cableLength=14;s.previousCableDistance=null;s.cableStrain=0;s.cableStalled=false;s.autosaveBaseline=captureRecoverySave(careerRef.current,s);s.autosaveActive=0;
   s.ext?.reset(s);
  };
  const saveInProgress=()=>{
@@ -1714,7 +1724,7 @@ export default function TowingGame(){
     if(s.recoveryLines.some(line=>line.connected&&(line.redirect===slot||line.secondRedirect===slot))||(s.hook&&s.hookRedirect===slot)||s.frontWinch?.anchor===slot){
       setNotice('Disconnect the cable using this anchor before removing it.');return;
     }
-    anchor.pos=null;if(anchor.marker)anchor.marker.visible=false;
+    anchor.pos=null;anchor.setProgress=0;anchor.currentLoad=0;if(anchor.marker)anchor.marker.visible=false;
     for(const line of s.recoveryLines){if(line.redirect===slot)line.redirect=0;if(line.secondRedirect===slot)line.secondRedirect=0;}
     if(s.hookRedirect===slot)s.hookRedirect=0;
     if(s.anchorPlacement?.slot===slot){s.anchorPlacement=null;s.anchorTap=null;s.doubleAnchorSetup=false;setPlacingAnchor(false);setRecoveryOpen(true);}
