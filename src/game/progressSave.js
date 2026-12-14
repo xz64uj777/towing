@@ -24,7 +24,7 @@ export function captureRecoverySave(career,s){
  'hookPoint','hookRedirect','cableLength','woodlandExtracted','tankTrackReady','tankWinchEnd','tankTowReverse','bladeDepth','sandSink','rollbackLoadX','rollbackLoadYaw','rollbackLoadZ','recoveryDamage','siteFailed','autoLoad','autoUnload','dropoffArrived','dropoffComplete','winchSpeed','late']
  .map(k=>[k,k==='late'&&s.late?structuredClone(s.late):s[k]])),
  anchors:s.riggingAnchors.slice(3,5).map(a=>vec(a.pos)),
- anchorSetup:s.riggingAnchors.slice(3,5).map(a=>({capacity:a.capacity,tree:!!a.tree,ballast:!!a.ballast})),
+ anchorSetup:s.riggingAnchors.slice(3,5).map(a=>({capacity:a.capacity,tree:!!a.tree,ballast:!!a.ballast,setProgress:a.setProgress,travel:a.travel})),
  lines:s.recoveryLines.map(l=>({connected:l.connected,point:l.point,customPoint:l.customPoint?{...l.customPoint}:null,
   redirect:l.redirect,secondRedirect:l.secondRedirect||0,target:l.target,spool:l.spool,doubled:!!l.doubled})),
  camera:{mode:s.cameraMode,yaw:s.cameraYaw,pitch:s.cameraPitch,presetYaw:s.presetYaw,presetPitch:s.presetPitch,zoom:s.zoom}};
@@ -75,6 +75,10 @@ export function restoreRecoverySave(s,saved,V){
   anchor.marker.visible=!!point;
   const setup=saved.anchorSetup?.[i];
   anchor.capacity=validNum(setup?.capacity)?Math.max(1000,Math.min(68000,setup.capacity)):58000;
+  // Older checkpoints describe anchors that were already fully set.
+  anchor.setProgress=point?(validNum(setup?.setProgress)?Math.max(0,Math.min(1,setup.setProgress)):1):0;
+  anchor.travel=point&&validNum(setup?.travel)?Math.max(0,Math.min(.65,setup.travel)):0;
+  anchor.currentLoad=0;
   anchor.tree=setup?.tree===true;
   anchor.ballast=!anchor.tree&&setup?.ballast===true;
   if(anchor.marker.children?.[0])anchor.marker.children[0].visible=!anchor.tree&&!anchor.ballast;
