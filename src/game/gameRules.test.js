@@ -1213,3 +1213,24 @@ test('anchor dig-in checkpoint retains partial setting and travel; legacy anchor
  assert.equal(fresh.riggingAnchors[3].setProgress,1);
  assert.equal(fresh.riggingAnchors[3].travel,0);
 });
+
+import {sideSlipYawMoment,recoveryTruckSlipYawRate} from './gameRules.js';
+test('side-slip feedback responds to perpendicular velocity and reverses sign',()=>{
+ const direction={x:0,z:1};
+ assert.equal(sideSlipYawMoment({x:0,z:2},direction,36000),0);
+ const left=sideSlipYawMoment({x:1,z:0},direction,36000);
+ const right=sideSlipYawMoment({x:-1,z:0},direction,36000);
+ assert.ok(left<0);assert.equal(left,-right);
+ assert.equal(sideSlipYawMoment({x:1,z:0},direction,0),0);
+ assert.equal(sideSlipYawMoment({x:NaN,z:0},direction,36000),0);
+});
+test('truck yaw is limited and planted outriggers resist lateral feedback',()=>{
+ const feedback=sideSlipYawMoment({x:1,z:0},{x:0,z:1},36000);
+ const firm=recoveryTruckSlipYawRate(feedback,1,.2,true);
+ const slick=recoveryTruckSlipYawRate(feedback,.3,.9,true);
+ assert.ok(Math.abs(firm)>0);assert.ok(Math.abs(slick)>Math.abs(firm));
+ assert.ok(Math.abs(recoveryTruckSlipYawRate(1e6,0,2,true))<=.12);
+ assert.equal(recoveryTruckSlipYawRate(0,.3,.9,true),0);
+ assert.equal(recoveryTruckSlipYawRate(-feedback,1,.2,true),-firm);
+ assert.ok(Math.abs(firm)<Math.abs(recoveryTruckSlipYawRate(feedback,1,.2,false)));
+});
