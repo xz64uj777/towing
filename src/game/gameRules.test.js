@@ -1250,3 +1250,25 @@ test('rollback centering is gentle, symmetric and inactive without supported tir
  assert.ok(Math.abs(rollbackCenteringForce(.12,true,true))<.1);
  assert.ok(!rollbackAligned(.6,0,scale),'assist never overrides alignment gate');
 });
+
+import {softFirstContactScale,softContactStep} from './vehicleContact.js';
+test('soft cable contact starts at 35 percent and reaches full force after 250 ms',()=>{
+ assert.equal(softFirstContactScale(0),.35);
+ assert.equal(softFirstContactScale(.25),1);
+ assert.ok(Math.abs(softFirstContactScale(.125)-.675)<1e-9);
+ let age=0,previous=0;
+ for(let i=0;i<31;i++){
+  const step=softContactStep(age,true,1/120);
+  assert.ok(step.scale>=previous-1e-12&&step.scale<=1);
+  age=step.age;previous=step.scale;
+ }
+ assert.equal(age,.25);assert.equal(softContactStep(age,true,1/120).scale,1);
+});
+test('slack or disconnected cable restarts soft contact; independent lines keep independent ages',()=>{
+ const a=softContactStep(.25,true,.01),b=softContactStep(0,true,.01);
+ assert.equal(a.scale,1);assert.equal(b.scale,.35);
+ const slack=softContactStep(a.age,false,.01);
+ assert.deepEqual(slack,{age:0,scale:0});
+ assert.equal(softContactStep(slack.age,true,.01).scale,.35);
+ assert.equal(softContactStep(undefined,true,.01).scale,.35);
+});
