@@ -56,3 +56,15 @@ export function wheelLiftContactRear(truck, casualty, lowered){
  const behind=dz*c-dx*s,side=dx*c+dz*s;
  return behind>2.4&&Math.abs(side)<1&&Math.cos(casualty.yaw-truck.yaw)>.85?Math.min(rear,2):rear;
 }
+
+// Soft first contact: reduce impulse strength for a short time after a line or
+// boom first touches the casualty. Returns a 0–1 scale factor.
+// contactAge = seconds since the contact first became active this connection.
+// softDuration ≈ 0.25 s feels good for most winch/boom contacts.
+export function softFirstContactScale(contactAge, softDuration = 0.25) {
+  if (!Number.isFinite(contactAge) || contactAge < 0) return 1;
+  if (contactAge >= softDuration) return 1;
+  // Smooth ease from 0.35 → 1.0 over the soft window
+  const t = contactAge / softDuration;
+  return 0.35 + 0.65 * t * t * (3 - 2 * t); // smoothstep
+}
