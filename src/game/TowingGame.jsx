@@ -371,7 +371,7 @@ export default function TowingGame(){
      const poseChanged=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.z-b.pos.z)>=1||Math.abs(Math.atan2(Math.sin(a.yaw-b.yaw),Math.cos(a.yaw-b.yaw)))>=.15||Math.abs((a.roll??0)-(b.roll??0))>=.15;
      const changed=lateChanged||JSON.stringify(next.specialist)!==JSON.stringify(baseline.specialist)||poseChanged(next.vehicle,baseline.vehicle)||(next.secondary.active&&poseChanged(next.secondary,baseline.secondary))||moved(next.truck.pos,baseline.truck.pos)||moved(next.vehicle.pos,baseline.vehicle.pos)||['hook','loaded','strapsOn','riggersDeployed','dropoffArrived','dropoffComplete','woodlandExtracted','tankTrackReady'].some(k=>next.equipment[k]!==baseline.equipment[k])||Math.abs(next.equipment.cableLength-baseline.equipment.cableLength)>=1||next.lines.some((l,i)=>l.connected!==baseline.lines[i].connected||Math.abs(l.spool-baseline.lines[i].spool)>=1)||next.frontWinch?.anchor!==baseline.frontWinch?.anchor||Math.abs((next.frontWinch?.spool??0)-(baseline.frontWinch?.spool??0))>=1||JSON.stringify(next.anchors)!==JSON.stringify(baseline.anchors);
      if(!changed)return;
-     localStorage.setItem(AUTO_RECOVERY_SAVE_KEY,JSON.stringify(next));setAutomaticCheckpoint(next);if(!game.autoSaveAnnounced){game.autoSaveAnnounced=true;setNotice('AUTO-SAVE COMPLETE • LEVEL '+(game.jobIndex%JOBS.length+1));}
+     localStorage.setItem(AUTO_RECOVERY_SAVE_KEY,JSON.stringify(next));setAutomaticCheckpoint(next);
    }catch{setNotice('AUTO-SAVE FAILED: browser storage or checkpoint error.');}
   };
   const saveOnHide=()=>{if(document.hidden)save();};
