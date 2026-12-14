@@ -7,7 +7,8 @@ import {roofOverlap,isWedged,deflateStep,wedgeStep,BRIDGE_WEDGE_Z,BRIDGE_SLACK,B
 import {trenchDepth,uprightFraction,isUpright,TRENCH_DEPTH,TRENCH_START_ROLL} from './levelTrenchExcavator.js';
 import {registerExtraLevels,extraLevelAt,extraSiteConfig,prepareExtraSite,EXTRA_LEVELS} from './extraLevels.js';
 import {siteHeight,siteSurface,siteSlope,siteGravity,createDispatchSite} from './dispatchSites.js';
-import {lunarStormIntensityAt,lunarWinchLoad,setLunarStormIntensity,lunarCraterDrop} from './levelLunarRecovery.js';
+import {lunarStormIntensityAt,lunarWinchLoad,setLunarStormIntensity,lunarCraterDrop,craterEscapePoint,CRATER_EXTRACT_FEE} from './levelLunarRecovery.js';
+import {fallImpactDamage,FALL_DAMAGE_MIN_SPEED} from './siteHazards.js';
 
 test('night repo: quiet driving calms the owner, speeding near the house raises the alert',()=>{
  assert.ok(nightNoiseRate({speed:1,throttle:.2,hydraulic:false,distanceToHouse:10})<0);
@@ -105,6 +106,20 @@ test('lunar craters are deep holes with a rocky lip, not smooth rings',()=>{
  assert.equal(scene.getObjectByName('low crater rim'),undefined,'the smooth torus ring around each crater is gone');
  let stones=0;scene.traverse(o=>{if(o.name==='crater rim stone')stones++;});
  assert.ok(stones>=60,'broken stone lines the crater lip');
+});
+
+test('a rig in a lunar crater can be winched back to firm ground, and hard landings cost damage',()=>{
+ const spot=craterEscapePoint(-11.6,-17);
+ assert.ok(spot,'a rig on the crater floor has a firm spot to pull to');
+ assert.equal(lunarCraterDrop(spot.x,spot.z),0,'the escape point is outside every crater');
+ assert.ok(Math.abs(spot.x)<3.4&&spot.z<7&&spot.z>-50,'the escape point returns the rig to the marked route');
+ assert.equal(craterEscapePoint(0,-20),null,'the compacted route needs no escape');
+ assert.equal(craterEscapePoint(-11.6,-17,[{x:-2.6,z:-17,r:.6}]).x,2.6,'a blocked route side is avoided');
+ assert.ok(CRATER_EXTRACT_FEE>0);
+ assert.equal(fallImpactDamage(1),0,'a slow drift over a bump is free');
+ assert.equal(fallImpactDamage(FALL_DAMAGE_MIN_SPEED),0);
+ assert.ok(fallImpactDamage(3.8)>0&&fallImpactDamage(3.8)<=480,'a 4 m lunar fall costs damage');
+ assert.ok(fallImpactDamage(3.8)<fallImpactDamage(6),'faster landings cost more');
 });
 
 test('Lunar Rover Recovery adds cable-strain feedback and timed dust that only affects lunar traction',()=>{
