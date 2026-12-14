@@ -89,3 +89,11 @@ export function rollbackBedMotionBlocked(before,after,x,z,yaw,scale){
 }
 export const rollbackDamage=(damage,pay)=>Math.min(Math.max(0,pay),Math.max(0,damage)+75);
 export const rollbackNetPay=(pay,damage)=>Math.max(0,pay-Math.max(0,damage));
+
+// Light self-centering help once the car is on the ramp and being winched.
+// Returns a gentle lateral force (truck-local X) toward the center of the bed.
+// Intentionally weak so it only reduces frustration after a reasonable approach.
+export function rollbackCenteringForce(lateralOffset, onRamp, winching) {
+  if (!onRamp || !winching) return 0;
+  return Math.max(-1.4, Math.min(1.4, -lateralOffset * 0.55));
+}
