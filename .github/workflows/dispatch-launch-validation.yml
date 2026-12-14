@@ -1,0 +1,71 @@
+name: Validate dispatch launch and controls
+on:
+  push:
+    branches: [fix/dispatch-launch-unlock]
+permissions:
+  contents: read
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          GITHUB_PAGES: 'true'
+      - name: Install temporary browser test tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/towing-smoke" --no-save playwright
+          "$RUNNER_TEMP/towing-smoke/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check real browser startup and all dispatch selections
+        run: |
+          GITHUB_PAGES=true npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/towing-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/towing/ >/dev/null && break; sleep 1; done
+          cat > "$RUNNER_TEMP/towing-smoke/check.cjs" <<'EOF'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try {
+              const page=await browser.newPage({viewport:{width:844,height:390}});
+              page.setDefaultTimeout(30000);
+              const errors=[];
+              page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR:',e.stack);});
+              await page.addInitScript(()=>{
+                let frames=0;
+                const raf=window.requestAnimationFrame.bind(window);
+                window.requestAnimationFrame=callback=>raf(now=>{callback(now);window.__smokeFrames=++frames;});
+              });
+              const base='http://127.0.0.1:4173/towing/';
+              async function ready(level){
+                await page.locator('.scene canvas').waitFor({state:'visible'});
+                await page.locator('.objective-card').waitFor({state:'visible'});
+                await page.getByRole('button',{name:'GAS',exact:true}).waitFor({state:'visible'});
+                await page.waitForFunction(n=>document.querySelector('.mission .eyebrow')?.textContent.includes('DISPATCH #'+n+' '),level);
+                assert.equal(await page.locator('.game-shell').evaluate(e=>e.classList.contains('menu-active')),false,'blocking menu stayed open');
+                const before=await page.evaluate(()=>window.__smokeFrames||0);
+                await page.waitForFunction(n=>(window.__smokeFrames||0)>n+2,before);
+                assert.deepEqual(errors,[],'browser runtime exceptions');
+                console.log('READY without restart: dispatch '+level);
+              }
+              await page.goto(base+'?level=1');
+              await ready(1);
+              for(let level=2;level<=20;level++){
+                await page.locator('.menu-toggle').click();
+                await page.getByLabel('Select test job').selectOption(String(level-1));
+                await ready(level);
+              }
+              await page.goto(base+'?level=1');
+              await ready(1);
+              await page.goto(base+'?level=20');
+              await ready(20);
+              console.log('All twenty menu launches and representative fresh URLs passed.');
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          EOF
+          node "$RUNNER_TEMP/towing-smoke/check.cjs"
