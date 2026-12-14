@@ -1185,3 +1185,31 @@ test('steering reaches more lock sooner',()=>{
  assert.ok(quickerSteering(0,1,1,0,.25,false)>=.6);
  assert.ok(quickerSteering(.4,1,1,20,1,true)<.4);
 });
+
+import {anchorSetProgress,effectiveAnchorCapacity,anchorSlip as digInSlip} from './temporaryAnchors.js';
+test('anchor dig-in starts at 35 percent, sets once under load, and reduces slip',()=>{
+ assert.equal(effectiveAnchorCapacity(20000,0),7000);
+ let p=0;
+ for(let i=0;i<120;i++)p=anchorSetProgress(p,1/120,false);
+ assert.equal(p,1);assert.equal(effectiveAnchorCapacity(20000,p),20000);
+ assert.ok(anchorSetProgress(0,.2,true)>anchorSetProgress(0,.2,false));
+ assert.ok(digInSlip(10000,effectiveAnchorCapacity(20000,0),0,.1).distance>0);
+ assert.equal(digInSlip(10000,effectiveAnchorCapacity(20000,1),0,.1).distance,0);
+});
+test('rotator line capacities differ but helper retains separate rating',()=>{
+ const s={type:{id:'rotator'}};
+ assert.equal(lineLimit(s,0),36000);assert.equal(lineLimit(s,1),48000);
+ const tandem={...s,tandemHelper:{}};
+ assert.equal(lineLimit(tandem,1),TANDEM_HELPER.limit);
+});
+test('anchor dig-in checkpoint retains partial setting and travel; legacy anchors remain set',()=>{
+ const f=checkpointFixture();f.riggingAnchors[3].setProgress=.42;f.riggingAnchors[3].travel=.17;
+ const saved=captureRecoverySave({job:4},f),fresh=checkpointFixture();
+ restoreRecoverySave(fresh,saved,checkpointVector);
+ assert.equal(fresh.riggingAnchors[3].setProgress,.42);
+ assert.equal(fresh.riggingAnchors[3].travel,.17);
+ delete saved.anchorSetup[0].setProgress;delete saved.anchorSetup[0].travel;
+ restoreRecoverySave(fresh,saved,checkpointVector);
+ assert.equal(fresh.riggingAnchors[3].setProgress,1);
+ assert.equal(fresh.riggingAnchors[3].travel,0);
+});
