@@ -46,7 +46,11 @@ jobs:
                 await page.locator('.scene canvas').waitFor({state:'visible'});
                 await page.locator('.objective-card').waitFor({state:'visible'});
                 await page.getByRole('button',{name:'GAS',exact:true}).waitFor({state:'visible'});
-                await page.waitForFunction(n=>document.querySelector('.mission .eyebrow')?.textContent.includes('DISPATCH #'+n+' '),level);
+                // The mission brief is only mounted with the menu open.
+                assert.equal(await page.locator('.game-shell').evaluate(e=>e.classList.contains('menu-active')),false,'blocking menu stayed open');
+                await page.locator('.menu-toggle').click();
+                assert.equal(await page.getByLabel('Select test job').inputValue(),String(level-1),'wrong dispatch');
+                await page.locator('.menu-toggle').click();
                 assert.equal(await page.locator('.game-shell').evaluate(e=>e.classList.contains('menu-active')),false,'blocking menu stayed open');
                 const before=await page.evaluate(()=>window.__smokeFrames||0);
                 await page.waitForFunction(n=>(window.__smokeFrames||0)>n+2,before);
